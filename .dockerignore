@@ -1,0 +1,6 @@
+.dart_tool
+**/.dart_tool
+**/build
+app
+docs
+.git

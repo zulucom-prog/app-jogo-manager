@@ -1,0 +1,53 @@
+# Sobe tudo o que o servidor precisa com um comando:
+#   docker compose up --build
+# API: http://localhost:8080/saude
+services:
+  banco:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: futebol
+      POSTGRES_PASSWORD: futebol
+      POSTGRES_DB: futebol
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados-banco:/var/lib/postgresql/data
+      - ./server/docker/criar-banco-de-teste.sql:/docker-entrypoint-initdb.d/criar-banco-de-teste.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U futebol -d futebol"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    command: ["/app/bin/api"]
+    environment: &ambiente
+      DB_HOST: banco
+      DB_PORT: "5432"
+      DB_NAME: futebol
+      DB_USER: futebol
+      DB_PASSWORD: futebol
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      banco:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    command: ["/app/bin/worker"]
+    environment: *ambiente
+    depends_on:
+      banco:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  dados-banco:

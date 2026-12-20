@@ -1,0 +1,45 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  dart:
+    runs-on: ubuntu-latest
+    services:
+      banco:
+        image: postgres:16
+        env:
+          POSTGRES_USER: futebol
+          POSTGRES_PASSWORD: futebol
+          POSTGRES_DB: futebol_teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U futebol"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed packages server
+      - run: dart analyze packages server
+      - run: dart test
+        working-directory: packages/engine
+      - run: dart test -j 1
+        working-directory: server
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+        working-directory: app
+      - run: flutter analyze
+        working-directory: app
+      - run: flutter test
+        working-directory: app
