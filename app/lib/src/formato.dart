@@ -26,3 +26,12 @@ const nomesPosicoes = {
   'meia': 'MEI',
   'atacante': 'ATA',
 };
+
+/// Data e hora no horário de Brasília (UTC−3, sem horário de verão):
+/// "2026-12-23T00:00:00Z" -> "Ter 22/12 21:00".
+String dataHoraBrasilia(String isoUtc) {
+  final d = DateTime.parse(isoUtc).toUtc().subtract(const Duration(hours: 3));
+  String dois(int n) => n.toString().padLeft(2, '0');
+  return '${nomesDias[d.weekday]} ${dois(d.day)}/${dois(d.month)} '
+      '${dois(d.hour)}:${dois(d.minute)}';
+}

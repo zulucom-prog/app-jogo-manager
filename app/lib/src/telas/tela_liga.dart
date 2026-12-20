@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../cliente_api.dart';
 import '../formato.dart';
 import 'comum.dart';
+import 'tela_campeonato.dart';
 import 'tela_convite.dart';
 import 'tela_elenco.dart';
 import 'tela_meu_clube.dart';
@@ -25,6 +26,7 @@ class TelaLiga extends StatelessWidget {
           final config = liga['configuracao'] as Map<String, dynamic>;
           final clubes = (liga['clubes'] as List).cast<Map<String, dynamic>>();
           final meuClube = liga['meuClubeId'];
+          final aguardando = liga['estado'] == 'aguardando';
           final dias = (config['diasDaSemana'] as List)
               .map((d) => nomesDias[d])
               .join(', ');
@@ -38,59 +40,89 @@ class TelaLiga extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 Text('Organizada por ${liga['organizador']}'),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Convide seus amigos'),
-                        const SizedBox(height: 4),
-                        SelectableText(
-                          liga['codigoConvite'] as String,
-                          key: const Key('codigo-convite'),
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(letterSpacing: 4),
+                if (!aguardando) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    key: const Key('botao-campeonato'),
+                    icon: const Icon(Icons.emoji_events),
+                    label: const Text('Campeonato: classificação e jogos'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TelaCampeonato(
+                          api: api,
+                          ligaId: ligaId,
+                          meuClubeId: meuClube as int?,
                         ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.copy),
-                              label: const Text('Copiar código'),
-                              onPressed: () async {
-                                await Clipboard.setData(
-                                  ClipboardData(
-                                    text: liga['codigoConvite'] as String,
-                                  ),
-                                );
-                                if (context.mounted) {
-                                  mostrarAviso(context, 'Código copiado');
-                                }
-                              },
-                            ),
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.link),
-                              label: const Text('Copiar link'),
-                              onPressed: () async {
-                                await Clipboard.setData(
-                                  ClipboardData(
-                                    text: liga['linkConvite'] as String,
-                                  ),
-                                );
-                                if (context.mounted) {
-                                  mostrarAviso(context, 'Link copiado');
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
+                if (aguardando && liga['souOrganizador'] == true) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    key: const Key('botao-iniciar-liga'),
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Iniciar liga'),
+                    onPressed: () async {
+                      final ok = await _iniciar(context);
+                      if (ok) recarregar();
+                    },
+                  ),
+                ],
+                const SizedBox(height: 16),
+                if (aguardando)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Convide seus amigos'),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            liga['codigoConvite'] as String,
+                            key: const Key('codigo-convite'),
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(letterSpacing: 4),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.copy),
+                                label: const Text('Copiar código'),
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(
+                                      text: liga['codigoConvite'] as String,
+                                    ),
+                                  );
+                                  if (context.mounted) {
+                                    mostrarAviso(context, 'Código copiado');
+                                  }
+                                },
+                              ),
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.link),
+                                label: const Text('Copiar link'),
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(
+                                      text: liga['linkConvite'] as String,
+                                    ),
+                                  );
+                                  if (context.mounted) {
+                                    mostrarAviso(context, 'Link copiado');
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Text(
                   '${clubes.length} clubes · jogos $dias às '
@@ -123,7 +155,7 @@ class TelaLiga extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (meuClube == null) ...[
+                if (meuClube == null && aguardando) ...[
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     key: const Key('botao-escolher-clube'),
@@ -177,6 +209,107 @@ class TelaLiga extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+
+  /// Pergunta a confirmação (e o modo de teste) e inicia a liga.
+  Future<bool> _iniciar(BuildContext context) async {
+    final intervalo = await showDialog<int?>(
+      context: context,
+      builder: (_) => const _DialogoIniciar(),
+    );
+    if (intervalo == null || !context.mounted) return false;
+    try {
+      final r = await api.iniciarLiga(
+        ligaId,
+        intervaloMinutos: intervalo > 0 ? intervalo : null,
+      );
+      if (context.mounted) {
+        mostrarAviso(
+          context,
+          'Liga iniciada: ${r['rodadas']} rodadas, primeira em '
+          '${dataHoraBrasilia(r['primeiraRodada'] as String)}',
+        );
+      }
+      return true;
+    } catch (e) {
+      if (context.mounted) mostrarErro(context, e);
+      return false;
+    }
+  }
+}
+
+/// Confirmação do início. Devolve 0 (horário normal), os minutos do modo
+/// de teste, ou null se cancelar.
+class _DialogoIniciar extends StatefulWidget {
+  const _DialogoIniciar();
+
+  @override
+  State<_DialogoIniciar> createState() => _DialogoIniciarState();
+}
+
+class _DialogoIniciarState extends State<_DialogoIniciar> {
+  bool _teste = false;
+  final _minutos = TextEditingController(text: '2');
+  String? _erro;
+
+  @override
+  void dispose() {
+    _minutos.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Iniciar liga?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Depois de iniciar, ninguém mais entra e o calendário é '
+            'gerado. Os jogos acontecem sozinhos no horário marcado.',
+          ),
+          SwitchListTile(
+            key: const Key('switch-modo-teste'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Modo de teste'),
+            subtitle: const Text('Uma rodada a cada poucos minutos'),
+            value: _teste,
+            onChanged: (v) => setState(() => _teste = v),
+          ),
+          if (_teste)
+            TextField(
+              key: const Key('campo-intervalo'),
+              controller: _minutos,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Minutos entre rodadas (1 a 1440)',
+                errorText: _erro,
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('botao-confirmar-inicio'),
+          onPressed: () {
+            if (!_teste) return Navigator.of(context).pop(0);
+            final n = int.tryParse(_minutos.text.trim());
+            if (n == null || n < 1 || n > 1440) {
+              setState(() => _erro = 'Informe de 1 a 1440');
+              return;
+            }
+            Navigator.of(context).pop(n);
+          },
+          child: const Text('Iniciar'),
+        ),
+      ],
     );
   }
 }

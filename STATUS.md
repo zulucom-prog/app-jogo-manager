@@ -55,8 +55,8 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 
 ### Pendente
 - Revisar a faixa de níveis quando o universo de clubes for definido (o lanterna simulado faz cerca de 29 pontos; o real, 23).
-- IA fazendo substituições e mudanças táticas durante o jogo (etapa 4).
-- O app ainda não usa o motor; o servidor passa a usá-lo na etapa 4.
+- IA fazendo substituições e mudanças táticas durante o jogo (fica para depois da etapa 5).
+- O app não roda o motor; desde a etapa 4 só o servidor simula as partidas.
 - `math.exp` pode diferir no último dígito entre plataformas; por isso só o servidor calcula partidas.
 
 ## Etapa 2 — Contas e ligas (concluída)
@@ -77,7 +77,7 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - Fluxo completo pela API real: duas contas, uma liga, cada uma com seu clube.
 
 ### Pendente
-- "Completar com IA = não" ainda só fica registrado; o efeito (remover clubes sem humano) entra ao gerar o calendário na etapa 4.
+- ~~"Completar com IA = não" só registrado~~: resolvido na etapa 4.
 - Recuperação de senha e login com Google/Apple ficam para antes da publicação.
 - Links de convite abrem o app web; no celular serão tratados na etapa de publicação.
 
@@ -98,5 +98,29 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - Treinos, condicionamento e desenvolvimento dos atletas ficam para etapas posteriores.
 - Atletas lesionados ou suspensos ainda não existem; a escalação automática já aceita uma lista de indisponíveis.
 
-## Próxima: Etapa 4 — Calendário e worker
-Tabela de pontos corridos, partidas agendadas, worker executa no horário, classificação atualizada, ausência usa a última tática salva.
+## Etapa 4 — Calendário e partidas no horário (concluída)
+
+### Implementado
+- Banco: temporada, competição, partida, lances (`evento_partida`) e classificação.
+- Calendário de pontos corridos em turno e returno (método do círculo), nos dias e horário da liga, horário de Brasília (UTC−3).
+- `POST /ligas/{id}/iniciar`: só o organizador, uma única vez; com "completar com IA = não" os clubes sem gestor saem antes do sorteio; `intervaloMinutos` (1 a 1440) opcional para testes.
+- Worker: cada partida vira uma tarefa agendada; no horário o servidor simula com o motor, grava os lances, as estatísticas, a versão do motor e a tática usada, e atualiza a classificação na mesma transação. Repetir a tarefa não conta o jogo duas vezes.
+- Gestor ausente: o clube joga com a última tática salva; se ela ficou inválida, a IA monta uma substituta (fica registrado qual foi usada).
+- API: `GET /ligas/{id}/classificacao`, `GET /ligas/{id}/partidas`, `GET /partidas/{id}` (lances só depois de encerrada).
+- App: botão **Iniciar liga** com modo de teste, tela Campeonato (classificação e jogos por rodada) e tela da partida (placar, estatísticas, gols, cartões e substituições).
+- Migrações com trava no banco: API e worker podem subir ao mesmo tempo sem conflito.
+
+### Testado automaticamente
+- Servidor (47 testes no total): só o organizador inicia e só uma vez; ninguém entra depois do início; calendário com todos os confrontos de ida e volta; partidas só rodam no horário; ausente joga com a última tática; classificação bate com os resultados e é igual para os dois usuários; refazer a partida com a mesma semente dá o mesmo placar; tarefa repetida não duplica; liga só com humanos; detalhe com lances e nomes; migrações simultâneas.
+- App (16 testes no total): iniciar em modo de teste (e recusar intervalo inválido), iniciar sem modo de teste, classificação, jogos por rodada com horário de Brasília e detalhe da partida.
+
+### Verificado manualmente
+- API e worker reais, liga de 4 clubes com 2 usuários e rodada a cada 1 minuto: as rodadas foram disputadas no horário e a classificação ficou idêntica para os dois.
+
+### Pendente
+- Ver a partida ao vivo (2D) e intervir durante o jogo: etapa 5.
+- IA fazendo substituições durante o jogo; lesões e suspensões.
+- Virada de temporada e inatividade de gestor: etapa 6.
+
+## Próxima: Etapa 5 — Partida ao vivo
+Transmissão dos lances por WebSocket, campo 2D, substituições e mudança tática durante o jogo valendo a partir do minuto seguinte.

@@ -227,7 +227,7 @@ class Ligas {
 
   /// Detalhes da liga. Só para participantes e organizador.
   Future<Map<String, dynamic>> detalhes(int usuarioId, int ligaId) async {
-    await _exigirMembro(usuarioId, ligaId);
+    await exigirMembro(usuarioId, ligaId);
     final r = await _banco.execute(
       Sql.named('''
         SELECT u.id, u.nome, u.estado, u.codigo_convite, u.configuracao,
@@ -265,7 +265,7 @@ class Ligas {
       parameters: {'c': clubeId},
     );
     if (c.isEmpty) throw ErroApi(404, 'Clube não encontrado');
-    await _exigirMembro(usuarioId, c.first[0] as int);
+    await exigirMembro(usuarioId, c.first[0] as int);
     final a = await _banco.execute(
       Sql.named('SELECT id, nome, idade, posicao, secundarias, atributos '
           'FROM atleta WHERE clube_id = @c ORDER BY id'),
@@ -286,7 +286,7 @@ class Ligas {
     };
   }
 
-  Future<void> _exigirMembro(int usuarioId, int ligaId) async {
+  Future<void> exigirMembro(int usuarioId, int ligaId) async {
     final r = await _banco.execute(
       Sql.named('''
         SELECT 1 FROM universo WHERE id = @l AND organizador_id = @us

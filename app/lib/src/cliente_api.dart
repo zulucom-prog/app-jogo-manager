@@ -153,4 +153,21 @@ class ClienteApi {
   ) async =>
       await _chamar('PUT', '/clubes/$clubeId/tatica', tatica)
           as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> iniciarLiga(
+    int ligaId, {
+    int? intervaloMinutos,
+  }) async => await _chamar('POST', '/ligas/$ligaId/iniciar', {
+    'intervaloMinutos': ?intervaloMinutos,
+  }) as Map<String, dynamic>;
+
+  Future<List<Map<String, dynamic>>> classificacao(int ligaId) async =>
+      (await _chamar('GET', '/ligas/$ligaId/classificacao') as List)
+          .cast<Map<String, dynamic>>();
+
+  Future<Map<String, dynamic>> calendario(int ligaId) async =>
+      await _chamar('GET', '/ligas/$ligaId/partidas') as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> partida(int partidaId) async =>
+      await _chamar('GET', '/partidas/$partidaId') as Map<String, dynamic>;
 }
