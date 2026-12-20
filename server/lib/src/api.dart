@@ -77,11 +77,22 @@ Handler criarApi(
     ..get('/ligas/<id|[0-9]+>/classificacao',
         (Request req, String ligaId) async {
       final id = await contas.autenticar(req);
-      return respostaJson(await partidas.classificacao(id, int.parse(ligaId)));
+      return respostaJson(await partidas.classificacao(id, int.parse(ligaId),
+          temporada: _temporada(req)));
     })
     ..get('/ligas/<id|[0-9]+>/partidas', (Request req, String ligaId) async {
       final id = await contas.autenticar(req);
-      return respostaJson(await partidas.calendario(id, int.parse(ligaId)));
+      return respostaJson(await partidas.calendario(id, int.parse(ligaId),
+          temporada: _temporada(req)));
+    })
+    ..get('/ligas/<id|[0-9]+>/temporadas', (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await partidas.temporadas(id, int.parse(ligaId)));
+    })
+    ..delete('/ligas/<id|[0-9]+>/aviso', (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      await ligas.dispensarAviso(id, int.parse(ligaId));
+      return respostaJson({'ok': true});
     })
     ..get('/partidas/<id|[0-9]+>/ao-vivo', (Request req, String pid) async {
       final id = await contas.autenticar(req);
@@ -96,7 +107,8 @@ Handler criarApi(
       final partidaId = int.parse(pid);
       await partidas.aoVivo(id, partidaId); // 403/404 antes de abrir
       return webSocketHandler((WebSocketChannel ws, String? _) {
-        transmitirAoVivo(ws, partidas, id, partidaId);
+        transmitirAoVivo(ws, partidas, id, partidaId,
+            aoAssistir: () => contas.registrarAtividade(id));
       })(req);
     })
     ..post('/partidas/<id|[0-9]+>/intervencoes',
@@ -160,3 +172,7 @@ Middleware _cors() {
         return resp.change(headers: cabecalhos);
       };
 }
+
+/// Número da temporada pedido em `?temporada=N` (nulo = atual).
+int? _temporada(Request req) =>
+    int.tryParse(req.url.queryParameters['temporada'] ?? '');

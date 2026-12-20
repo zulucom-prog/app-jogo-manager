@@ -249,9 +249,14 @@ class Ligas {
     );
     final l = r.first.toColumnMap();
     final meu = await _banco.execute(
-      Sql.named('SELECT clube_id FROM participacao WHERE universo_id = @u '
+      Sql.named('SELECT clube_id, estado, aviso FROM participacao '
+          'WHERE universo_id = @u '
           "AND usuario_id = @us AND estado <> 'abandonou'"),
       parameters: {'u': ligaId, 'us': usuarioId},
+    );
+    final temporada = await _banco.execute(
+      Sql.named('SELECT max(numero) FROM temporada WHERE universo_id = @u'),
+      parameters: {'u': ligaId},
     );
     return {
       'id': l['id'],
@@ -263,9 +268,19 @@ class Ligas {
       'linkConvite': linkConvite(l['codigo_convite'] as String),
       'configuracao': l['configuracao'],
       'meuClubeId': meu.isEmpty ? null : meu.first[0],
+      'meuEstado': meu.isEmpty ? null : meu.first[1],
+      'aviso': meu.isEmpty ? null : meu.first[2],
+      'temporadaAtual': temporada.first[0],
       'clubes': await _clubes(_banco, ligaId),
     };
   }
+
+  /// Apaga o aviso mostrado ao gestor que voltou depois de ausente.
+  Future<void> dispensarAviso(int usuarioId, int ligaId) => _banco.execute(
+        Sql.named('UPDATE participacao SET aviso = NULL '
+            'WHERE universo_id = @u AND usuario_id = @us'),
+        parameters: {'u': ligaId, 'us': usuarioId},
+      );
 
   /// Elenco de um clube. Só para participantes da liga do clube.
   Future<Map<String, dynamic>> elenco(int usuarioId, int clubeId) async {
@@ -329,7 +344,8 @@ class Ligas {
   Future<List<Map<String, dynamic>>> _clubes(Session s, int universoId) async {
     final r = await s.execute(
       Sql.named('''
-        SELECT c.id, c.nome, c.nivel, c.controlador, us.nome
+        SELECT c.id, c.nome, c.nivel, c.controlador, us.nome,
+               p.estado = 'ausente'
         FROM clube c
         LEFT JOIN participacao p ON p.clube_id = c.id AND p.estado <> 'abandonou'
         LEFT JOIN usuario us ON us.id = p.usuario_id
@@ -346,6 +362,7 @@ class Ligas {
           'nivel': double.parse(c[2].toString()),
           'controlador': c[3],
           'gestor': c[4],
+          'gestorAusente': c[5] == true,
           'livre': c[3] == 'ia',
         }
     ];

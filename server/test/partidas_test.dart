@@ -1,4 +1,3 @@
-import 'package:engine/engine.dart';
 import 'package:postgres/postgres.dart';
 import 'package:servidor/servidor.dart';
 import 'package:shelf/shelf.dart';
@@ -110,7 +109,8 @@ void main() {
 
     await partidas.iniciar(orgId, ligaId, {'intervaloMinutos': 1},
         agora: DateTime.now().subtract(const Duration(days: 1)));
-    expect(await rodarWorker(), 12, reason: 'a competição não para');
+    expect(await rodarWorker(), 13,
+        reason: 'a competição não para: 12 partidas e a virada da temporada');
 
     final r = await banco.execute(
         Sql.named('SELECT mandante_id, dados FROM partida '
@@ -175,25 +175,17 @@ void main() {
     expect(pontos, [...pontos]..sort((a, b) => b - a));
   });
 
-  test('partida pode ser reproduzida pela semente e táticas gravadas',
+  test('partidas são reproduzidas pela semente, táticas e intervenções',
       () async {
     await partidas.iniciar(orgId, ligaId, {'intervaloMinutos': 1},
         agora: DateTime.now().subtract(const Duration(days: 1)));
     await rodarWorker();
-    final p = (await banco.execute('SELECT id, mandante_id, visitante_id, '
-            'semente, gols_mandante, gols_visitante, dados FROM partida LIMIT 1'))
-        .first;
-    final dados = p[6] as Map;
-    final sim = SimulacaoPartida(
-      mandante: await Repositorio.carregarClube(banco, p[1] as int),
-      taticaMandante: Tatica.fromJson(
-          Map<String, dynamic>.from(dados['taticaMandante'] as Map)),
-      visitante: await Repositorio.carregarClube(banco, p[2] as int),
-      taticaVisitante: Tatica.fromJson(
-          Map<String, dynamic>.from(dados['taticaVisitante'] as Map)),
-      semente: p[3] as int,
-    )..simularAteOFim();
-    expect([sim.golsMandante, sim.golsVisitante], [p[4], p[5]]);
+    for (final p in await banco
+        .execute('SELECT id, gols_mandante, gols_visitante FROM partida '
+            "WHERE estado = 'encerrada'")) {
+      final sim = await refazerPartida(banco, p[0] as int);
+      expect([sim.golsMandante, sim.golsVisitante], [p[1], p[2]]);
+    }
   });
 
   test('executar a mesma partida duas vezes não conta em dobro', () async {

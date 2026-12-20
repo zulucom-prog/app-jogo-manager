@@ -148,7 +148,19 @@ trocá-lo; use **Automática** para a melhor escalação da formação; e toque 
    pressão; a mudança vale a partir do minuto seguinte e o app avisa quando
    ela foi feita (ou por que foi recusada). Abrir uma partida agendada deixa
    a tela esperando o início.
-5. Depois do apito final, toque na partida para ver o resumo. Na aba **Jogos**, toque
+5. Depois do apito final, toque na partida para ver o resumo.
+6. Quando a última partida termina, a temporada fecha sozinha: o campeão fica
+   registrado na aba **Temporadas**, os atletas ficam um ano mais velhos
+   (jovens melhoram, veteranos caem) e a temporada seguinte começa com os
+   mesmos clubes, no mesmo ritmo. A liga não acaba.
+
+### Gestor ausente
+
+Se você ficar sem abrir o app durante 25% das rodadas da temporada, seguidas
+(por exemplo, 5 das 18 rodadas de uma liga de 10 clubes), a IA passa a
+comandar o seu clube: ela faz substituições e muda a tática durante os jogos.
+O clube continua sendo seu. Quando você voltar, o comando volta para você e a
+tela da liga mostra quantas partidas a IA comandou e os resultados. Na aba **Jogos**, toque
    numa partida encerrada para ver o placar, as estatísticas e os gols e
    cartões. Puxe a tela para baixo para atualizar as listas.
 

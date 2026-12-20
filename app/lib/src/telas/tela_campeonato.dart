@@ -22,7 +22,7 @@ class TelaCampeonato extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Campeonato'),
@@ -30,6 +30,7 @@ class TelaCampeonato extends StatelessWidget {
             tabs: [
               Tab(icon: Icon(Icons.leaderboard), text: 'Classificação'),
               Tab(icon: Icon(Icons.calendar_month), text: 'Jogos'),
+              Tab(icon: Icon(Icons.history), text: 'Temporadas'),
             ],
           ),
         ),
@@ -41,6 +42,11 @@ class TelaCampeonato extends StatelessWidget {
               meuClubeId: meuClubeId,
             ),
             ConteudoCalendario(
+              api: api,
+              ligaId: ligaId,
+              meuClubeId: meuClubeId,
+            ),
+            ConteudoTemporadas(
               api: api,
               ligaId: ligaId,
               meuClubeId: meuClubeId,
@@ -59,16 +65,20 @@ class ConteudoClassificacao extends StatelessWidget {
     required this.api,
     required this.ligaId,
     this.meuClubeId,
+    this.temporada,
   });
 
   final ClienteApi api;
   final int ligaId;
   final int? meuClubeId;
 
+  /// Temporada já encerrada a mostrar; `null` = a atual.
+  final int? temporada;
+
   @override
   Widget build(BuildContext context) {
     return Carregando<List<Map<String, dynamic>>>(
-      buscar: () => api.classificacao(ligaId),
+      buscar: () => api.classificacao(ligaId, temporada: temporada),
       construir: (context, linhas, recarregar) {
         if (linhas.isEmpty) {
           return const Center(child: Text('O campeonato ainda não começou.'));
@@ -207,6 +217,72 @@ class ConteudoCalendario extends StatelessWidget {
         return RefreshIndicator(
           onRefresh: () async => recarregar(),
           child: ListView(children: itens),
+        );
+      },
+    );
+  }
+}
+
+/// Temporadas da liga, com o campeão das que terminaram.
+class ConteudoTemporadas extends StatelessWidget {
+  const ConteudoTemporadas({
+    super.key,
+    required this.api,
+    required this.ligaId,
+    this.meuClubeId,
+  });
+
+  final ClienteApi api;
+  final int ligaId;
+  final int? meuClubeId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Carregando<List<Map<String, dynamic>>>(
+      buscar: () => api.temporadas(ligaId),
+      construir: (context, lista, recarregar) {
+        if (lista.isEmpty) {
+          return const Center(child: Text('O campeonato ainda não começou.'));
+        }
+        return RefreshIndicator(
+          onRefresh: () async => recarregar(),
+          child: ListView(
+            children: [
+              for (final t in lista)
+                ListTile(
+                  key: Key('temporada-${t['numero']}'),
+                  leading: Icon(
+                    t['estado'] == 'encerrada'
+                        ? Icons.emoji_events
+                        : Icons.sports_soccer,
+                  ),
+                  title: Text('Temporada ${t['numero']}'),
+                  subtitle: Text(
+                    t['estado'] == 'encerrada'
+                        ? 'Campeão: ${t['campeao']['clube']} '
+                              '(${t['campeao']['pontos']} pontos)'
+                        : 'Em andamento',
+                  ),
+                  onTap: t['estado'] == 'encerrada'
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(
+                                title: Text('Temporada ${t['numero']}'),
+                              ),
+                              body: ConteudoClassificacao(
+                                api: api,
+                                ligaId: ligaId,
+                                meuClubeId: meuClubeId,
+                                temporada: t['numero'] as int,
+                              ),
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+            ],
+          ),
         );
       },
     );

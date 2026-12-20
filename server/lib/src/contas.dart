@@ -2,13 +2,15 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 
 import 'http_util.dart';
+import 'inatividade.dart';
 import 'seguranca.dart';
 
 /// Cadastro, login e autenticação por token.
 class Contas {
-  Contas(this._banco, this._seguranca);
+  Contas(this._banco, this._seguranca) : _inatividade = Inatividade(_banco);
 
   final Pool<void> _banco;
+  final Inatividade _inatividade;
   final Seguranca _seguranca;
   static const validadeSessao = Duration(days: 30);
   static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -93,6 +95,11 @@ class Contas {
     return autenticarToken(cab.substring(7).trim());
   }
 
+  /// Marca que o usuário está usando o app (por exemplo, assistindo a uma
+  /// partida pelo WebSocket).
+  Future<void> registrarAtividade(int usuarioId) =>
+      _inatividade.registrarAtividade(usuarioId);
+
   /// Valida um token de sessão (usado também pelo WebSocket, que no
   /// navegador não consegue mandar o cabeçalho `Authorization`).
   Future<int> autenticarToken(String token) async {
@@ -103,6 +110,8 @@ class Contas {
       parameters: {'h': Seguranca.hashToken(token)},
     );
     if (r.isEmpty) throw ErroApi(401, 'Sessão expirada. Faça login de novo');
-    return r.first[0] as int;
+    final usuarioId = r.first[0] as int;
+    await _inatividade.registrarAtividade(usuarioId);
+    return usuarioId;
   }
 }
