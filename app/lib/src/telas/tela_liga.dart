@@ -6,6 +6,7 @@ import '../formato.dart';
 import 'comum.dart';
 import 'tela_convite.dart';
 import 'tela_elenco.dart';
+import 'tela_meu_clube.dart';
 
 /// Detalhes da liga: convite, configuração e clubes.
 class TelaLiga extends StatelessWidget {
@@ -101,6 +102,27 @@ class TelaLiga extends StatelessWidget {
                       ? 'Vagas sem gestor ficam com a IA'
                       : 'Só clubes com gestor humano disputam',
                 ),
+                if (meuClube != null) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    key: const Key('botao-meu-clube'),
+                    icon: const Icon(Icons.shield),
+                    label: const Text('Meu clube: tática e elenco'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TelaMeuClube(
+                          api: api,
+                          clubeId: meuClube as int,
+                          nome:
+                              clubes.firstWhere(
+                                    (c) => c['id'] == meuClube,
+                                  )['nome']
+                                  as String,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (meuClube == null) ...[
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -140,8 +162,13 @@ class TelaLiga extends StatelessWidget {
                     trailing: Text((c['nivel'] as num).toStringAsFixed(1)),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) =>
-                            TelaElenco(api: api, clubeId: c['id'] as int),
+                        builder: (_) => c['id'] == meuClube
+                            ? TelaMeuClube(
+                                api: api,
+                                clubeId: c['id'] as int,
+                                nome: c['nome'] as String,
+                              )
+                            : TelaElenco(api: api, clubeId: c['id'] as int),
                       ),
                     ),
                   ),

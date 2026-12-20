@@ -81,5 +81,22 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - Recuperação de senha e login com Google/Apple ficam para antes da publicação.
 - Links de convite abrem o app web; no celular serão tratados na etapa de publicação.
 
-## Próxima: Etapa 3 — Elenco e tática
-Telas de escalação, formação e estilo; salvar tática; IA escala seus clubes.
+## Etapa 3 — Elenco e tática (concluída)
+
+### Implementado
+- Tabela `tatica`: cada salvamento é uma nova linha; a mais recente é a "última tática válida" (usada na ausência do gestor, etapa 4).
+- API: `GET /clubes/{id}/tatica` (vigente ou sugestão automática), `PUT /clubes/{id}/tatica` (valida formação, 11 atletas distintos do elenco, estilo e pressão), `POST /clubes/{id}/tatica/sugestao`.
+- Só o gestor do clube vê e muda a tática do próprio clube.
+- IA: ao criar a liga, todos os clubes recebem uma tática automática; clubes da IA variam a formação.
+- App: tela "Meu clube" com abas Tática e Elenco. Editor com formação, estilo, pressão, campo visto de cima, troca de atletas tocando na vaga (trocar dois titulares inverte as posições), escalação automática, força por setor e aviso de atleta fora de posição (círculo laranja).
+
+### Testado automaticamente
+- Servidor (29 testes no total): IA salva tática para todos os clubes; tática vigente com 11 do elenco; salvar vira a última válida; 6 tipos de tática inválida recusados sem apagar a anterior; tática de outro clube bloqueada; sugestão quando não há tática.
+- App (12 testes no total): 11 vagas no campo; trocar titular por reserva e salvar; trocar dois titulares; estilo, formação e escalação automática enviados ao salvar.
+
+### Pendente
+- Treinos, condicionamento e desenvolvimento dos atletas ficam para etapas posteriores.
+- Atletas lesionados ou suspensos ainda não existem; a escalação automática já aceita uma lista de indisponíveis.
+
+## Próxima: Etapa 4 — Calendário e worker
+Tabela de pontos corridos, partidas agendadas, worker executa no horário, classificação atualizada, ausência usa a última tática salva.

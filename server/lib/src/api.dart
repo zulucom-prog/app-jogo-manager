@@ -7,6 +7,7 @@ import 'contas.dart';
 import 'http_util.dart';
 import 'ligas.dart';
 import 'seguranca.dart';
+import 'taticas.dart';
 
 /// Monta as rotas HTTP da API.
 ///
@@ -19,6 +20,7 @@ Handler criarApi(
 }) {
   final contas = Contas(banco, seguranca ?? Seguranca());
   final ligas = Ligas(banco, urlApp: urlApp);
+  final taticas = Taticas(banco);
   final router = Router()
     ..get('/saude', (Request req) async {
       var bancoOk = true;
@@ -73,6 +75,21 @@ Handler criarApi(
     ..get('/clubes/<id|[0-9]+>/elenco', (Request req, String clubeId) async {
       final id = await contas.autenticar(req);
       return respostaJson(await ligas.elenco(id, int.parse(clubeId)));
+    })
+    ..get('/clubes/<id|[0-9]+>/tatica', (Request req, String clubeId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await taticas.consultar(id, int.parse(clubeId)));
+    })
+    ..put('/clubes/<id|[0-9]+>/tatica', (Request req, String clubeId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(
+          await taticas.salvar(id, int.parse(clubeId), await lerJson(req)));
+    })
+    ..post('/clubes/<id|[0-9]+>/tatica/sugestao',
+        (Request req, String clubeId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(
+          await taticas.sugerir(id, int.parse(clubeId), await lerJson(req)));
     });
 
   return const Pipeline()
