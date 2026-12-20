@@ -23,6 +23,7 @@ class _TelaCriarLigaState extends State<TelaCriarLiga> {
   double _saldoMilhoes = 20;
   final Set<int> _dias = {3, 7};
   TimeOfDay _horario = const TimeOfDay(hour: 21, minute: 0);
+  double _duracao = 5;
   bool _enviando = false;
 
   @override
@@ -49,6 +50,7 @@ class _TelaCriarLigaState extends State<TelaCriarLiga> {
         saldoInicial: (_saldoMilhoes * 1000000).round(),
         diasDaSemana: _dias.toList()..sort(),
         horario: _horarioTexto,
+        duracaoPartidaMinutos: _duracao.round(),
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -142,6 +144,16 @@ class _TelaCriarLigaState extends State<TelaCriarLiga> {
                 );
                 if (h != null) setState(() => _horario = h);
               },
+            ),
+            Text('Duração de cada partida ao vivo: ${_duracao.round()} min'),
+            Slider(
+              key: const Key('slider-duracao'),
+              value: _duracao,
+              min: 3,
+              max: 20,
+              divisions: 17,
+              label: '${_duracao.round()} min',
+              onChanged: (v) => setState(() => _duracao = v),
             ),
             const SizedBox(height: 24),
             FilledButton(

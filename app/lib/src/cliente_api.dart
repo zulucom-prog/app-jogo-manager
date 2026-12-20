@@ -120,6 +120,7 @@ class ClienteApi {
     required int saldoInicial,
     required List<int> diasDaSemana,
     required String horario,
+    int? duracaoPartidaMinutos,
   }) async => await _chamar('POST', '/ligas', {
     'nome': nome,
     'quantidadeClubes': quantidadeClubes,
@@ -127,6 +128,7 @@ class ClienteApi {
     'saldoInicial': saldoInicial,
     'diasDaSemana': diasDaSemana,
     'horario': horario,
+    'duracaoPartidaMinutos': ?duracaoPartidaMinutos,
   }) as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> detalhesLiga(int id) async =>
@@ -170,4 +172,25 @@ class ClienteApi {
 
   Future<Map<String, dynamic>> partida(int partidaId) async =>
       await _chamar('GET', '/partidas/$partidaId') as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> aoVivo(int partidaId, {int desde = 0}) async =>
+      await _chamar('GET', '/partidas/$partidaId/ao-vivo?desde=$desde')
+          as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> intervir(
+    int partidaId,
+    Map<String, dynamic> pedido,
+  ) async =>
+      await _chamar('POST', '/partidas/$partidaId/intervencoes', pedido)
+          as Map<String, dynamic>;
+
+  /// Endereço do WebSocket da partida ao vivo (o token vai na URL).
+  Uri enderecoAoVivo(int partidaId) {
+    final base = Uri.parse(endereco);
+    return base.replace(
+      scheme: base.scheme == 'https' ? 'wss' : 'ws',
+      path: '${base.path}/partidas/$partidaId/ao-vivo/ws',
+      queryParameters: {'token': token ?? ''},
+    );
+  }
 }

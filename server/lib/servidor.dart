@@ -14,4 +14,5 @@ export 'src/migracoes.dart';
 export 'src/partidas.dart';
 export 'src/repositorio.dart';
 export 'src/taticas.dart';
+export 'src/transmissao.dart';
 export 'src/worker.dart';

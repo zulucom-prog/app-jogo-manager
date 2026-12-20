@@ -77,6 +77,34 @@ class Evento {
 /// Decisão do gestor durante a partida.
 sealed class Intervencao {
   const Intervencao();
+
+  /// Lê `{"tipo": "substituicao", "sai", "entra"}` ou
+  /// `{"tipo": "tatica", "formacao"?, "estilo"?, "pressao"?}`.
+  /// Lança [ArgumentError] se o formato for inválido.
+  factory Intervencao.fromJson(Map<String, dynamic> j) {
+    try {
+      switch (j['tipo']) {
+        case 'substituicao':
+          final sai = j['sai'], entra = j['entra'];
+          if (sai is! String || entra is! String) break;
+          return Substituicao(sai: sai, entra: entra);
+        case 'tatica':
+          final f = j['formacao'], e = j['estilo'], p = j['pressao'];
+          if (f == null && e == null && p == null) break;
+          if (p != null && p is! num) break;
+          return MudancaTatica(
+            formacao: f == null ? null : Formacao.values.byName(f as String),
+            estilo: e == null ? null : Estilo.values.byName(e as String),
+            pressao: (p as num?)?.toDouble(),
+          );
+      }
+    } on Object {
+      // formato inválido: cai no erro abaixo
+    }
+    throw ArgumentError('Intervenção inválida');
+  }
+
+  Map<String, dynamic> toJson();
 }
 
 /// Troca um atleta em campo por um reserva.
@@ -84,6 +112,10 @@ class Substituicao extends Intervencao {
   const Substituicao({required this.sai, required this.entra});
   final String sai;
   final String entra;
+
+  @override
+  Map<String, dynamic> toJson() =>
+      {'tipo': 'substituicao', 'sai': sai, 'entra': entra};
 }
 
 /// Muda formação, estilo e/ou pressão sem trocar atletas.
@@ -92,6 +124,14 @@ class MudancaTatica extends Intervencao {
   final Formacao? formacao;
   final Estilo? estilo;
   final double? pressao;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'tipo': 'tatica',
+        if (formacao != null) 'formacao': formacao!.name,
+        if (estilo != null) 'estilo': estilo!.name,
+        if (pressao != null) 'pressao': pressao,
+      };
 }
 
 /// Estatísticas de um time na partida.
@@ -200,6 +240,33 @@ class SimulacaoPartida {
 
   /// Condição física atual (0 a 1) de um atleta.
   double condicao(Lado l, String atletaId) => _time(l).condicao[atletaId] ?? 0;
+
+  /// Quem teve a posse no último minuto simulado (`null` antes do início).
+  Lado? get posse => _posse;
+  Lado? _posse;
+
+  /// Situação de um lado para quem acompanha ao vivo: tática atual, quem
+  /// está em campo, reservas disponíveis e condição física.
+  Map<String, dynamic> situacao(Lado l) {
+    final t = _time(l);
+    final reservas = [
+      for (final a in t.clube.elenco)
+        if (!t.emCampo.contains(a.id) && !t.sairam.contains(a.id)) a.id,
+    ];
+    return {
+      'formacao': t.formacao.name,
+      'estilo': t.estilo.name,
+      'pressao': t.pressao,
+      'emCampo': List<String?>.of(t.emCampo),
+      'reservas': reservas,
+      'condicao': {
+        for (final id in [...t.emCampo.whereType<String>(), ...reservas])
+          id: double.parse(t.condicao[id]!.toStringAsFixed(3)),
+      },
+      'substituicoes': t.estat.substituicoes,
+      'maxSubstituicoes': maxSubstituicoes,
+    };
+  }
 
   _Time _time(Lado l) => l == Lado.mandante ? _mandante : _visitante;
 
@@ -359,6 +426,7 @@ class SimulacaoPartida {
                 forcaSetor(Lado.visitante, Setor.meio)) +
         p.h);
     final ataca = uPosse < pPosseCasa ? Lado.mandante : Lado.visitante;
+    _posse = ataca;
     final defende = ataca.outro;
     final tAtk = _time(ataca);
     final tDef = _time(defende);

@@ -55,7 +55,7 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 
 ### Pendente
 - Revisar a faixa de níveis quando o universo de clubes for definido (o lanterna simulado faz cerca de 29 pontos; o real, 23).
-- IA fazendo substituições e mudanças táticas durante o jogo (fica para depois da etapa 5).
+- IA fazendo substituições e mudanças táticas durante o jogo (ainda pendente).
 - O app não roda o motor; desde a etapa 4 só o servidor simula as partidas.
 - `math.exp` pode diferir no último dígito entre plataformas; por isso só o servidor calcula partidas.
 
@@ -118,9 +118,37 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - API e worker reais, liga de 4 clubes com 2 usuários e rodada a cada 1 minuto: as rodadas foram disputadas no horário e a classificação ficou idêntica para os dois.
 
 ### Pendente
-- Ver a partida ao vivo (2D) e intervir durante o jogo: etapa 5.
+- ~~Ver a partida ao vivo e intervir durante o jogo~~: feito na etapa 5.
 - IA fazendo substituições durante o jogo; lesões e suspensões.
 - Virada de temporada e inatividade de gestor: etapa 6.
 
-## Próxima: Etapa 5 — Partida ao vivo
-Transmissão dos lances por WebSocket, campo 2D, substituições e mudança tática durante o jogo valendo a partir do minuto seguinte.
+## Etapa 5 — Partida ao vivo (concluída)
+
+### Implementado
+- A partida acontece em tempo real: o worker simula um minuto de jogo a cada `duração / 90` segundos e grava, minuto a minuto, lances, placar parcial e a situação dos dois times.
+- Duração configurável por liga (`duracaoPartidaMinutos`, 1 a 60; padrão 5). No modo de teste a partida dura no máximo 80% do intervalo entre rodadas.
+- Intervenções do gestor durante o jogo (`POST /partidas/{id}/intervencoes`): substituição (até 5) e mudança de formação, estilo e pressão. Valem a partir do minuto seguinte; pedidos impossíveis são recusados com o motivo. Só o gestor de um dos clubes pode intervir, e só com a partida em andamento.
+- Transmissão: WebSocket `GET /partidas/{id}/ao-vivo/ws?token=...` e consulta `GET /partidas/{id}/ao-vivo?desde=N` (mesmo formato). O app usa o WebSocket e, se ele falhar, consulta a cada segundo.
+- Reprodutibilidade: cada intervenção aplicada fica gravada com o minuto. Semente + táticas + intervenções refazem a partida exatamente igual.
+- Retomada: se o worker cair no meio de uma partida, a tarefa volta para a fila depois de 2 minutos sem sinal de vida e a partida continua do minuto em que parou, sem repetir nem perder lances.
+- Worker roda várias partidas ao mesmo tempo (todas as da rodada).
+- App: tela Ao vivo com campo 2D (jogadores por formação, bola indo para a zona do lance ou para o ataque de quem tem a posse, movimento animado), placar, relógio e lances; painel **Mexer no time** com substituição (mostra posição e condição física) e tática; avisos de pedido aplicado ou recusado. Duração da partida escolhida ao criar a liga.
+
+### Testado automaticamente
+- Motor (37 testes): intervenções em JSON (válidas e inválidas) e situação ao vivo (campo, reservas, substituições).
+- Servidor (55 testes no total): duração padrão e modo de teste; intervenção no minuto 30 aplicada no minuto certo e refeita igual pela semente; pedido impossível recusado com motivo; 403 para quem não é gestor do jogo; 400 para pedido torto; 409 antes e depois do jogo; queda do worker no minuto 39 e retomada com o mesmo resultado; WebSocket do início ao apito final, com cada lance uma vez e em ordem; WebSocket não repete mensagens antes do início; fila devolve tarefas abandonadas; worker roda tarefas longas em paralelo.
+- App (21 testes no total): placar, relógio, campo com 22 jogadores e bola, lance novo chegando; substituição enviada e aviso quando aplicada; mudança tática manda só o que mudou; aviso de recusa; quem só assiste não vê o painel; fim de jogo.
+
+### Verificado manualmente
+- API e worker reais com dois usuários assistindo pelo WebSocket: substituição no minuto 20 e mudança tática no minuto 60 aplicadas nesses minutos; classificação igual para os dois.
+- App no navegador: lista de jogos com AO VIVO, tela ao vivo com o campo 2D e o painel de substituição.
+
+### Pendente
+- A IA ainda não faz substituições nem muda a tática durante o jogo.
+- Lesões e suspensões.
+- O campo 2D mostra a bola por zona e posse (não há trajetória lance a lance). Uma animação mais rica fica para depois.
+- A API lê o banco a cada meio segundo para cada pessoa assistindo; para muitas pessoas, trocar por aviso do banco (LISTEN/NOTIFY).
+- Virada de temporada e inatividade de gestor: etapa 6.
+
+## Próxima: Etapa 6 — Temporada e inatividade
+Fim de temporada e início da seguinte, gestor ausente e abandono do clube, universo persistente.

@@ -134,14 +134,23 @@ trocá-lo; use **Automática** para a melhor escalação da formação; e toque 
 1. Só quem criou a liga vê o botão **Iniciar liga**. Depois de iniciar,
    ninguém mais entra e a tabela de jogos (turno e returno) é gerada.
 2. Para testar sem esperar os dias de jogo, ligue **Modo de teste** e informe
-   os minutos entre rodadas (por exemplo, 1 ou 2). Sem o modo de teste, os
-   jogos seguem os dias e o horário da liga (horário de Brasília).
+   os minutos entre rodadas (para assistir com calma, use 3 ou mais). No modo
+   de teste cada partida dura no máximo 80% do intervalo. Sem o modo de
+   teste, os jogos seguem os dias e o horário da liga (horário de Brasília) e
+   duram o tempo escolhido ao criar a liga (padrão: 5 minutos).
 3. Os jogos são disputados sozinhos pelo servidor (o "worker" do passo 5),
    mesmo com o app fechado. Quem não mexeu na tática joga com a última
    tática salva.
-4. Toque em **Campeonato: classificação e jogos**. Na aba **Jogos**, toque
+4. Toque em **Campeonato: classificação e jogos**, aba **Jogos**. Partidas
+   com **AO VIVO** podem ser assistidas: o campo mostra os jogadores e a
+   bola, com placar, minuto e lances. Se a partida for do seu clube, o botão
+   **Mexer no time** permite substituir (até 5) e mudar formação, estilo e
+   pressão; a mudança vale a partir do minuto seguinte e o app avisa quando
+   ela foi feita (ou por que foi recusada). Abrir uma partida agendada deixa
+   a tela esperando o início.
+5. Depois do apito final, toque na partida para ver o resumo. Na aba **Jogos**, toque
    numa partida encerrada para ver o placar, as estatísticas e os gols e
-   cartões. Puxe a tela para baixo para atualizar.
+   cartões. Puxe a tela para baixo para atualizar as listas.
 
 ## 7. Rodar os testes automáticos
 

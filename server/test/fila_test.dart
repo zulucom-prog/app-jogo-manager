@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:postgres/postgres.dart';
 import 'package:servidor/servidor.dart';
 import 'package:test/test.dart';
@@ -69,5 +71,47 @@ void main() {
     await Worker(fila, 'w1').executarUma();
     final r = await banco.execute('SELECT estado FROM tarefa');
     expect(r.first[0], 'falhou');
+  });
+
+  test('tarefa sem sinal de vida volta para a fila', () async {
+    await fila.enfileirar('ping', {});
+    final t = (await fila.reservar('w1'))!;
+    expect(await fila.recuperarAbandonadas(const Duration(minutes: 2)), 0);
+    await banco.execute(
+        Sql.named("UPDATE tarefa SET reservada_em = now() - "
+            "interval '5 minutes' WHERE id = @id"),
+        parameters: {'id': t.id});
+    expect(await fila.recuperarAbandonadas(const Duration(minutes: 2)), 1);
+    final deNovo = await fila.reservar('w2');
+    expect(deNovo!.id, t.id);
+    expect(deNovo.tentativas, 2);
+  });
+
+  test('worker roda tarefas longas ao mesmo tempo', () async {
+    final liberar = Completer<void>();
+    var comecaram = 0;
+    for (var i = 0; i < 3; i++) {
+      await fila.enfileirar('longa', {});
+    }
+    var parar = false;
+    final w = Worker(fila, 'w1', executores: {
+      'longa': (_) async {
+        comecaram++;
+        await liberar.future;
+      },
+    });
+    final rodando = w.rodar(
+        intervalo: const Duration(milliseconds: 20), parar: () => parar);
+    for (var i = 0; i < 100 && comecaram < 3; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(comecaram, 3, reason: 'as três começaram sem esperar as outras');
+    liberar.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    parar = true;
+    await rodando;
+    final r = await banco
+        .execute("SELECT count(*) FROM tarefa WHERE estado = 'concluida'");
+    expect(r.first[0], 3);
   });
 }

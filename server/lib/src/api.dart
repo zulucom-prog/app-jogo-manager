@@ -2,6 +2,8 @@ import 'package:engine/engine.dart';
 import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import 'package:shelf_web_socket/shelf_web_socket.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'contas.dart';
 import 'http_util.dart';
@@ -9,6 +11,7 @@ import 'ligas.dart';
 import 'partidas.dart';
 import 'seguranca.dart';
 import 'taticas.dart';
+import 'transmissao.dart';
 
 /// Monta as rotas HTTP da API.
 ///
@@ -79,6 +82,29 @@ Handler criarApi(
     ..get('/ligas/<id|[0-9]+>/partidas', (Request req, String ligaId) async {
       final id = await contas.autenticar(req);
       return respostaJson(await partidas.calendario(id, int.parse(ligaId)));
+    })
+    ..get('/partidas/<id|[0-9]+>/ao-vivo', (Request req, String pid) async {
+      final id = await contas.autenticar(req);
+      final desde = int.tryParse(req.url.queryParameters['desde'] ?? '') ?? 0;
+      return respostaJson(
+          await partidas.aoVivo(id, int.parse(pid), desde: desde));
+    })
+    // WebSocket: o token vai na URL porque o navegador não envia cabeçalhos.
+    ..get('/partidas/<id|[0-9]+>/ao-vivo/ws', (Request req, String pid) async {
+      final id =
+          await contas.autenticarToken(req.url.queryParameters['token'] ?? '');
+      final partidaId = int.parse(pid);
+      await partidas.aoVivo(id, partidaId); // 403/404 antes de abrir
+      return webSocketHandler((WebSocketChannel ws, String? _) {
+        transmitirAoVivo(ws, partidas, id, partidaId);
+      })(req);
+    })
+    ..post('/partidas/<id|[0-9]+>/intervencoes',
+        (Request req, String pid) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(
+          await partidas.intervir(id, int.parse(pid), await lerJson(req)),
+          status: 202);
     })
     ..get('/partidas/<id|[0-9]+>', (Request req, String partidaId) async {
       final id = await contas.autenticar(req);

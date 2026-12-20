@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../cliente_api.dart';
 import '../formato.dart';
 import 'comum.dart';
+import 'tela_ao_vivo.dart';
 import 'tela_partida.dart';
 
 /// Campeonato da liga: abas de classificação e jogos.
@@ -163,6 +164,7 @@ class ConteudoCalendario extends StatelessWidget {
             );
           }
           final encerrada = p['estado'] == 'encerrada';
+          final aoVivo = p['estado'] == 'ao_vivo';
           final meu =
               p['mandanteId'] == meuClubeId || p['visitanteId'] == meuClubeId;
           itens.add(
@@ -171,18 +173,34 @@ class ConteudoCalendario extends StatelessWidget {
               dense: true,
               leading: Icon(meu ? Icons.star : Icons.sports_soccer),
               title: Text(
-                encerrada
-                    ? '${p['mandante']} ${p['golsMandante']} x '
-                          '${p['golsVisitante']} ${p['visitante']}'
+                encerrada || aoVivo
+                    ? '${p['mandante']} ${p['golsMandante'] ?? 0} x '
+                          '${p['golsVisitante'] ?? 0} ${p['visitante']}'
                     : '${p['mandante']} x ${p['visitante']}',
               ),
-              subtitle: Text(encerrada ? 'Encerrada' : 'Agendada'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      TelaPartida(api: api, partidaId: p['id'] as int),
-                ),
+              subtitle: Text(
+                switch (p['estado']) {
+                  'encerrada' => 'Encerrada',
+                  'ao_vivo' => 'AO VIVO · toque para assistir',
+                  _ => 'Agendada',
+                },
+                style: aoVivo
+                    ? TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.bold,
+                      )
+                    : null,
               ),
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => encerrada
+                        ? TelaPartida(api: api, partidaId: p['id'] as int)
+                        : TelaAoVivo(api: api, partidaId: p['id'] as int),
+                  ),
+                );
+                recarregar();
+              },
             ),
           );
         }

@@ -90,10 +90,17 @@ class Contas {
     if (!cab.startsWith('Bearer ')) {
       throw ErroApi(401, 'Faça login para continuar');
     }
+    return autenticarToken(cab.substring(7).trim());
+  }
+
+  /// Valida um token de sessão (usado também pelo WebSocket, que no
+  /// navegador não consegue mandar o cabeçalho `Authorization`).
+  Future<int> autenticarToken(String token) async {
+    if (token.isEmpty) throw ErroApi(401, 'Faça login para continuar');
     final r = await _banco.execute(
       Sql.named('SELECT usuario_id FROM sessao '
           'WHERE token_hash = @h AND expira_em > now()'),
-      parameters: {'h': Seguranca.hashToken(cab.substring(7).trim())},
+      parameters: {'h': Seguranca.hashToken(token)},
     );
     if (r.isEmpty) throw ErroApi(401, 'Sessão expirada. Faça login de novo');
     return r.first[0] as int;

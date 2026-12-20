@@ -246,4 +246,48 @@ void main() {
     expect(j['tipo'], 'fim');
     expect(j['placar'], [p.golsMandante, p.golsVisitante]);
   });
+
+  group('ao vivo', () {
+    test('intervenção vai e volta em JSON', () {
+      const s = Substituicao(sai: 'a', entra: 'b');
+      final s2 = Intervencao.fromJson(s.toJson()) as Substituicao;
+      expect((s2.sai, s2.entra), ('a', 'b'));
+      final t = Intervencao.fromJson({
+        'tipo': 'tatica',
+        'formacao': 'f433',
+        'pressao': 0.8,
+      }) as MudancaTatica;
+      expect(t.formacao, Formacao.f433);
+      expect(t.estilo, isNull);
+      expect(t.pressao, 0.8);
+      for (final ruim in [
+        <String, dynamic>{'tipo': 'x'},
+        {'tipo': 'substituicao', 'sai': 1, 'entra': 'b'},
+        {'tipo': 'tatica'},
+        {'tipo': 'tatica', 'formacao': 'f999'},
+        {'tipo': 'tatica', 'pressao': 'alta'},
+      ]) {
+        expect(() => Intervencao.fromJson(ruim), throwsArgumentError,
+            reason: '$ruim');
+      }
+    });
+
+    test('situação mostra campo, reservas e substituições', () {
+      final p = montar(4);
+      final antes = p.situacao(Lado.mandante);
+      expect((antes['emCampo'] as List).length, 11);
+      expect((antes['reservas'] as List).length, 11);
+      final sai = (antes['emCampo'] as List)[10] as String;
+      final entra = (antes['reservas'] as List).first as String;
+      p
+        ..proximoMinuto()
+        ..intervir(Lado.mandante, Substituicao(sai: sai, entra: entra));
+      final depois = p.situacao(Lado.mandante);
+      expect(depois['substituicoes'], 1);
+      expect(depois['emCampo'] as List, contains(entra));
+      expect(depois['reservas'] as List, isNot(contains(sai)));
+      expect(depois['reservas'] as List, isNot(contains(entra)));
+      expect(p.posse, isNotNull);
+    });
+  });
 }

@@ -47,7 +47,8 @@ void main() {
   setUp(() async {
     banco = await bancoDeTesteLimpo();
     api = criarApi(banco, seguranca: Seguranca(iteracoes: 1000));
-    partidas = Partidas(banco, Ligas(banco, urlApp: 'http://t'));
+    partidas = Partidas(banco, Ligas(banco, urlApp: 'http://t'),
+        esperar: (_) async {});
     org = ClienteTeste(api);
     await org.cadastrar('Organizador', 'org@x.com');
     amigo = ClienteTeste(api);
@@ -233,7 +234,8 @@ void main() {
     banco.close();
     banco = await bancoDeTesteLimpo();
     api = criarApi(banco, seguranca: Seguranca(iteracoes: 1000));
-    partidas = Partidas(banco, Ligas(banco, urlApp: 'http://t'));
+    partidas = Partidas(banco, Ligas(banco, urlApp: 'http://t'),
+        esperar: (_) async {});
     org = ClienteTeste(api);
     await org.cadastrar('Organizador', 'org@x.com');
     amigo = ClienteTeste(api);
