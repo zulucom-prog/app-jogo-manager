@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../cliente_api.dart';
 import '../formato.dart';
+import '../lances.dart';
 import 'comum.dart';
 
 /// Resultado de uma partida com estatísticas e lances principais.
@@ -22,7 +23,7 @@ class TelaPartida extends StatelessWidget {
           final nomes = (p['nomesAtletas'] as Map).cast<String, dynamic>();
           final eventos = (p['eventos'] as List)
               .cast<Map<String, dynamic>>()
-              .where((e) => _descricoes.containsKey(e['tipo']))
+              .where((e) => descricoesLances.containsKey(e['tipo']))
               .toList();
           final est = p['estatisticas'] as Map<String, dynamic>?;
           final tema = Theme.of(context).textTheme;
@@ -87,8 +88,15 @@ class TelaPartida extends StatelessWidget {
                     ListTile(
                       dense: true,
                       leading: Text("${e['minuto']}'"),
-                      title: Text(_descrever(e, p, nomes)),
-                      trailing: Icon(_icones[e['tipo']]),
+                      title: Text(
+                        descreverLance(
+                          e,
+                          mandante: p['mandante'] as String,
+                          visitante: p['visitante'] as String,
+                          nomes: nomes,
+                        ),
+                      ),
+                      trailing: Icon(iconesLances[e['tipo']]),
                     ),
                 ],
               ],
@@ -98,50 +106,6 @@ class TelaPartida extends StatelessWidget {
       ),
     );
   }
-}
-
-const _descricoes = {
-  'gol': 'Gol',
-  'cartaoAmarelo': 'Cartão amarelo',
-  'cartaoVermelho': 'Cartão vermelho',
-  'substituicao': 'Substituição',
-  'mudancaTatica': 'Mudança tática',
-  'intervalo': 'Intervalo',
-  'fim': 'Fim de jogo',
-};
-
-const _icones = {
-  'gol': Icons.sports_soccer,
-  'cartaoAmarelo': Icons.style,
-  'cartaoVermelho': Icons.style,
-  'substituicao': Icons.swap_horiz,
-  'mudancaTatica': Icons.tune,
-  'intervalo': Icons.pause,
-  'fim': Icons.flag,
-};
-
-String _descrever(
-  Map<String, dynamic> e,
-  Map<String, dynamic> p,
-  Map<String, dynamic> nomes,
-) {
-  final base = _descricoes[e['tipo']]!;
-  final clube = switch (e['lado']) {
-    'mandante' => p['mandante'],
-    'visitante' => p['visitante'],
-    _ => null,
-  };
-  final atleta = nomes['${e['atletaId']}'] as String?;
-  final partes = [
-    base,
-    ?atleta,
-    if (clube != null) '($clube)',
-  ];
-  if (e['tipo'] == 'gol' || e['tipo'] == 'fim' || e['tipo'] == 'intervalo') {
-    final placar = e['placar'] as List;
-    partes.add('· ${placar[0]} x ${placar[1]}');
-  }
-  return partes.join(' ');
 }
 
 class _Estatisticas extends StatelessWidget {

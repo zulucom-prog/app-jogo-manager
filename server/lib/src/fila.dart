@@ -94,4 +94,19 @@ class Fila {
             "UPDATE tarefa SET estado = 'falhou', erro = @erro WHERE id = @id"),
         parameters: {'id': id, 'erro': erro},
       );
+
+  /// Devolve para a fila as tarefas em execução que não dão sinal de vida
+  /// há mais de [limite] (o worker que as pegou caiu). Retorna quantas.
+  ///
+  /// Tarefas longas, como uma partida ao vivo, atualizam `reservada_em` a
+  /// cada passo para não serem confundidas com abandonadas.
+  Future<int> recuperarAbandonadas(Duration limite) async {
+    final r = await _banco.execute(
+      Sql.named("UPDATE tarefa SET estado = 'pendente', reservada_por = NULL "
+          "WHERE estado = 'executando' "
+          'AND reservada_em < now() - make_interval(secs => @s)'),
+      parameters: {'s': limite.inMilliseconds / 1000},
+    );
+    return r.affectedRows;
+  }
 }

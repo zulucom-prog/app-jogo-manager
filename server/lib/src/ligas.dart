@@ -21,6 +21,10 @@ class Ligas {
 
   static const minimoClubes = 4;
   static const maximoClubes = 20;
+
+  /// Tempo real de uma partida ao vivo quando a liga não informa outro.
+  static const duracaoPartidaPadrao = 9;
+
   static final _horario = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
   String linkConvite(String codigo) => '$urlApp/#/convite/$codigo';
@@ -36,6 +40,8 @@ class Ligas {
         .map((x) => x is int ? x : throw ErroApi(400, 'Dia inválido'))
         .toList();
     final horario = campoOpcional<String>(d, 'horario') ?? '21:00';
+    final duracao =
+        campoOpcional<int>(d, 'duracaoPartidaMinutos') ?? duracaoPartidaPadrao;
 
     if (nome.length < 3 || nome.length > 50) {
       throw ErroApi(400, 'O nome da liga precisa ter entre 3 e 50 caracteres');
@@ -54,6 +60,9 @@ class Ligas {
     if (!_horario.hasMatch(horario)) {
       throw ErroApi(400, 'Horário deve estar no formato HH:MM');
     }
+    if (duracao < 1 || duracao > 60) {
+      throw ErroApi(400, 'A partida deve durar de 1 a 60 minutos');
+    }
 
     final configuracao = {
       'quantidadeClubes': quantidade,
@@ -61,6 +70,7 @@ class Ligas {
       'saldoInicial': saldoInicial,
       'diasDaSemana': (dias.toSet().toList()..sort()),
       'horario': horario,
+      'duracaoPartidaMinutos': duracao,
       'fusoHorario': 'America/Sao_Paulo',
     };
     final semente = Random.secure().nextInt(1 << 31);

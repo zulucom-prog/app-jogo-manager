@@ -13,11 +13,17 @@ import 'taticas.dart';
 
 /// Temporadas, calendário, execução das partidas e classificação.
 class Partidas {
-  Partidas(this._banco, this._ligas) : _taticas = Taticas(_banco);
+  /// [esperar] troca a espera entre os minutos de jogo (os testes passam
+  /// uma que não espera nada).
+  Partidas(this._banco, this._ligas,
+      {Future<void> Function(Duration espera)? esperar})
+      : _taticas = Taticas(_banco),
+        _esperar = esperar ?? ((d) => Future<void>.delayed(d));
 
   final Pool<void> _banco;
   final Ligas _ligas;
   final Taticas _taticas;
+  final Future<void> Function(Duration) _esperar;
   static final _aleatorio = Random.secure();
 
   /// Tipo de tarefa da fila que simula uma partida.
@@ -97,6 +103,15 @@ class Partidas {
               horario: config['horario'] as String,
             );
 
+      // No modo de teste a partida cabe no intervalo (no máximo 80% dele),
+      // para uma rodada terminar antes da próxima começar.
+      final duracaoConfig = ((config['duracaoPartidaMinutos'] as int?) ??
+              Ligas.duracaoPartidaPadrao) *
+          60;
+      final duracaoSegundos = intervalo == null
+          ? duracaoConfig
+          : min(duracaoConfig, (intervalo * 60 * 0.8).floor());
+
       final t = await tx.execute(
         Sql.named('INSERT INTO temporada (universo_id, numero) '
             'VALUES (@u, 1) RETURNING id'),
@@ -121,8 +136,8 @@ class Partidas {
         final data = datas[cf.rodada - 1];
         final p = await tx.execute(
           Sql.named('INSERT INTO partida (competicao_id, rodada, mandante_id, '
-              'visitante_id, agendada_para, semente) VALUES (@c, @r, @m, @v, '
-              '@d, @s) RETURNING id'),
+              'visitante_id, agendada_para, semente, duracao_segundos) '
+              'VALUES (@c, @r, @m, @v, @d, @s, @ds) RETURNING id'),
           parameters: {
             'c': competicaoId,
             'r': cf.rodada,
@@ -130,6 +145,7 @@ class Partidas {
             'v': cf.visitante,
             'd': data,
             's': _aleatorio.nextInt(1 << 31),
+            'ds': duracaoSegundos,
           },
         );
         await tx.execute(
@@ -174,78 +190,225 @@ class Partidas {
   // Execução pelo worker
   // -------------------------------------------------------------------
 
-  /// Executor da tarefa `simular_partida`. Idempotente: se a partida já
-  /// foi encerrada, não faz nada.
-  Future<void> executar(Tarefa tarefa) async {
+  /// Executor da tarefa `simular_partida`: joga a partida ao vivo, um
+  /// minuto de jogo a cada `duracao_segundos / 90` segundos.
+  ///
+  /// Cada minuto é gravado numa transação própria: intervenções aplicadas,
+  /// lances, placar parcial e situação dos times. Se o worker cair no meio,
+  /// a tarefa volta para a fila e a partida continua de onde parou; o
+  /// começo é refeito a partir da semente e das intervenções aplicadas, o
+  /// que dá sempre o mesmo resultado. Se a partida já terminou, não faz nada.
+  ///
+  /// [esperar] existe para os testes; é chamada antes de cada minuto.
+  Future<void> executar(
+    Tarefa tarefa, {
+    Future<void> Function(Duration espera)? esperar,
+  }) async {
     final partidaId = tarefa.dados['partidaId'] as int;
-    await _banco.runTx((tx) async {
-      final r = await tx.execute(
-        Sql.named('SELECT competicao_id, mandante_id, visitante_id, estado, '
-            'semente FROM partida WHERE id = @id FOR UPDATE'),
-        parameters: {'id': partidaId},
-      );
-      if (r.isEmpty) throw StateError('Partida $partidaId não existe');
-      final p = r.first;
-      if (p[3] == 'encerrada') return;
-      final competicaoId = p[0] as int;
-      final mandanteId = p[1] as int;
-      final visitanteId = p[2] as int;
+    final espera = esperar ?? _esperar;
+    final jogo = await _prepararAoVivo(partidaId);
+    if (jogo == null) return;
+    final sim = jogo.sim;
+    final porMinuto = Duration(
+        milliseconds: (jogo.duracaoSegundos * 1000 / sim.duracao).round());
 
-      final mandante = await Repositorio.carregarClube(tx, mandanteId);
-      final visitante = await Repositorio.carregarClube(tx, visitanteId);
-      final tm = await _taticaParaJogo(tx, mandante, mandanteId);
-      final tv = await _taticaParaJogo(tx, visitante, visitanteId);
-
-      final sim = SimulacaoPartida(
-        mandante: mandante,
-        taticaMandante: tm.$1,
-        visitante: visitante,
-        taticaVisitante: tv.$1,
-        semente: p[4] as int,
-      )..simularAteOFim();
-
-      var seq = 0;
-      for (final e in sim.eventos) {
+    while (!sim.terminou) {
+      await espera(porMinuto);
+      await _banco.runTx((tx) async {
+        final antes = sim.eventos.length;
+        final pendentes = await tx.execute(
+          Sql.named('SELECT id, lado, dados FROM intervencao_partida '
+              "WHERE partida_id = @p AND estado = 'pendente' "
+              'ORDER BY id FOR UPDATE'),
+          parameters: {'p': partidaId},
+        );
+        for (final i in pendentes) {
+          String? motivo;
+          try {
+            sim.intervir(
+              Lado.values.byName(i[1] as String),
+              Intervencao.fromJson(Map<String, dynamic>.from(i[2] as Map)),
+            );
+          } on ArgumentError catch (e) {
+            motivo = '${e.message}';
+          }
+          await tx.execute(
+            Sql.named('UPDATE intervencao_partida SET estado = @e, '
+                'minuto_aplicada = @m, motivo = @mo WHERE id = @id'),
+            parameters: {
+              'id': i[0],
+              'e': motivo == null ? 'aplicada' : 'recusada',
+              'm': motivo == null ? sim.minuto : null,
+              'mo': motivo,
+            },
+          );
+        }
+        sim.proximoMinuto();
+        await _gravarEventos(tx, partidaId, sim.eventos, antes);
         await tx.execute(
-          Sql.named('INSERT INTO evento_partida '
-              '(partida_id, sequencia, minuto, tipo, dados) '
-              'VALUES (@p, @s, @m, @t, @d::jsonb)'),
+          Sql.named('UPDATE partida SET minuto_atual = @m, '
+              'gols_mandante = @gm, gols_visitante = @gv, '
+              'situacao = @s::jsonb WHERE id = @id'),
           parameters: {
-            'p': partidaId,
-            's': seq++,
-            'm': e.minuto,
-            't': e.tipo.name,
-            'd': jsonEncode(e.toJson()),
+            'id': partidaId,
+            'm': sim.minuto,
+            'gm': sim.golsMandante,
+            'gv': sim.golsVisitante,
+            's': jsonEncode(_situacao(sim)),
           },
         );
-      }
-      final gm = sim.golsMandante, gv = sim.golsVisitante;
-      await tx.execute(
-        Sql.named(
-            "UPDATE partida SET estado = 'encerrada', gols_mandante = @gm, "
-            'gols_visitante = @gv, dados = @d::jsonb, encerrada_em = now() '
-            'WHERE id = @id'),
-        parameters: {
-          'id': partidaId,
-          'gm': gm,
-          'gv': gv,
-          'd': jsonEncode({
-            'versaoMotor': versaoMotor,
-            'taticaMandante': tm.$1.toJson(),
-            'taticaVisitante': tv.$1.toJson(),
-            'origemTaticaMandante': tm.$2,
-            'origemTaticaVisitante': tv.$2,
-            'estatisticas': {
+        // Sinal de vida: mostra que a tarefa não foi abandonada.
+        await tx.execute(
+          Sql.named('UPDATE tarefa SET reservada_em = now() WHERE id = @id'),
+          parameters: {'id': tarefa.id},
+        );
+      });
+    }
+    await _encerrar(partidaId, jogo);
+  }
+
+  /// Põe a partida ao vivo (ou retoma, se já estava) e devolve a simulação
+  /// no ponto em que ela parou. Devolve `null` se já foi encerrada.
+  Future<_Jogo?> _prepararAoVivo(int partidaId) => _banco.runTx((tx) async {
+        final r = await tx.execute(
+          Sql.named('SELECT competicao_id, mandante_id, visitante_id, estado, '
+              'semente, dados, minuto_atual, duracao_segundos '
+              'FROM partida WHERE id = @id FOR UPDATE'),
+          parameters: {'id': partidaId},
+        );
+        if (r.isEmpty) throw StateError('Partida $partidaId não existe');
+        final p = r.first;
+        if (p[3] == 'encerrada') return null;
+        final mandanteId = p[1] as int;
+        final visitanteId = p[2] as int;
+        final mandante = await Repositorio.carregarClube(tx, mandanteId);
+        final visitante = await Repositorio.carregarClube(tx, visitanteId);
+
+        final Tatica tm, tv;
+        if (p[3] == 'agendada') {
+          final (t1, o1) = await _taticaParaJogo(tx, mandante, mandanteId);
+          final (t2, o2) = await _taticaParaJogo(tx, visitante, visitanteId);
+          (tm, tv) = (t1, t2);
+          await tx.execute(
+            Sql.named("UPDATE partida SET estado = 'ao_vivo', "
+                'iniciada_em = now(), minuto_atual = 0, dados = @d::jsonb '
+                'WHERE id = @id'),
+            parameters: {
+              'id': partidaId,
+              'd': jsonEncode({
+                'versaoMotor': versaoMotor,
+                'taticaMandante': tm.toJson(),
+                'taticaVisitante': tv.toJson(),
+                'origemTaticaMandante': o1,
+                'origemTaticaVisitante': o2,
+              }),
+            },
+          );
+        } else {
+          final dados = Map<String, dynamic>.from(p[5] as Map);
+          tm = Tatica.fromJson(
+              Map<String, dynamic>.from(dados['taticaMandante'] as Map));
+          tv = Tatica.fromJson(
+              Map<String, dynamic>.from(dados['taticaVisitante'] as Map));
+        }
+
+        final sim = SimulacaoPartida(
+          mandante: mandante,
+          taticaMandante: tm,
+          visitante: visitante,
+          taticaVisitante: tv,
+          semente: p[4] as int,
+        );
+        // Refaz os minutos já jogados (retomada depois de uma queda).
+        final aplicadas = await tx.execute(
+          Sql.named('SELECT lado, dados, minuto_aplicada '
+              'FROM intervencao_partida '
+              "WHERE partida_id = @p AND estado = 'aplicada' "
+              'ORDER BY minuto_aplicada, id'),
+          parameters: {'p': partidaId},
+        );
+        var k = 0;
+        final minutoAtual = p[6] as int;
+        while (sim.minuto < minutoAtual) {
+          while (k < aplicadas.length && aplicadas[k][2] == sim.minuto) {
+            sim.intervir(
+              Lado.values.byName(aplicadas[k][0] as String),
+              Intervencao.fromJson(
+                  Map<String, dynamic>.from(aplicadas[k][1] as Map)),
+            );
+            k++;
+          }
+          sim.proximoMinuto();
+        }
+        await _gravarEventos(tx, partidaId, sim.eventos, 0);
+        await tx.execute(
+          Sql.named('UPDATE partida SET situacao = @s::jsonb WHERE id = @id'),
+          parameters: {'id': partidaId, 's': jsonEncode(_situacao(sim))},
+        );
+        return _Jogo(
+          sim: sim,
+          competicaoId: p[0] as int,
+          mandanteId: mandanteId,
+          visitanteId: visitanteId,
+          duracaoSegundos: p[7] as int,
+        );
+      });
+
+  /// Apito final: grava estatísticas e soma na classificação, uma vez só.
+  Future<void> _encerrar(int partidaId, _Jogo jogo) => _banco.runTx((tx) async {
+        final sim = jogo.sim;
+        final gm = sim.golsMandante, gv = sim.golsVisitante;
+        final r = await tx.execute(
+          Sql.named(
+              "UPDATE partida SET estado = 'encerrada', gols_mandante = @gm, "
+              'gols_visitante = @gv, encerrada_em = now(), '
+              'situacao = @s::jsonb, '
+              "dados = dados || jsonb_build_object('estatisticas', @e::jsonb) "
+              "WHERE id = @id AND estado = 'ao_vivo'"),
+          parameters: {
+            'id': partidaId,
+            'gm': gm,
+            'gv': gv,
+            's': jsonEncode(_situacao(sim)),
+            'e': jsonEncode({
               'mandante': sim.estatisticas(Lado.mandante).toJson(),
               'visitante': sim.estatisticas(Lado.visitante).toJson(),
-            },
-          }),
+            }),
+          },
+        );
+        if (r.affectedRows == 0) return;
+        await _somarNaClassificacao(
+            tx, jogo.competicaoId, jogo.mandanteId, gm, gv);
+        await _somarNaClassificacao(
+            tx, jogo.competicaoId, jogo.visitanteId, gv, gm);
+      });
+
+  /// Grava os lances a partir de [desde]. Lances já gravados são ignorados.
+  Future<void> _gravarEventos(
+      Session tx, int partidaId, List<Evento> eventos, int desde) async {
+    for (var i = desde; i < eventos.length; i++) {
+      final e = eventos[i];
+      await tx.execute(
+        Sql.named('INSERT INTO evento_partida '
+            '(partida_id, sequencia, minuto, tipo, dados) '
+            'VALUES (@p, @s, @m, @t, @d::jsonb) ON CONFLICT DO NOTHING'),
+        parameters: {
+          'p': partidaId,
+          's': i,
+          'm': e.minuto,
+          't': e.tipo.name,
+          'd': jsonEncode(e.toJson()),
         },
       );
-      await _somarNaClassificacao(tx, competicaoId, mandanteId, gm, gv);
-      await _somarNaClassificacao(tx, competicaoId, visitanteId, gv, gm);
-    });
+    }
   }
+
+  static Map<String, dynamic> _situacao(SimulacaoPartida sim) => {
+        'minuto': sim.minuto,
+        'posse': sim.posse?.name,
+        'mandante': sim.situacao(Lado.mandante),
+        'visitante': sim.situacao(Lado.visitante),
+      };
 
   /// Tática usada no jogo: a última salva (do gestor ou da IA). Se ela não
   /// for mais válida (atleta saiu do elenco), a IA escala automaticamente.
@@ -437,4 +600,161 @@ class Partidas {
       'nomesAtletas': nomes,
     };
   }
+
+  // -------------------------------------------------------------------
+  // Ao vivo
+  // -------------------------------------------------------------------
+
+  /// O gestor pede uma substituição ou mudança tática durante o jogo. O
+  /// pedido fica pendente e o worker aplica no minuto seguinte (ou recusa,
+  /// com o motivo, se não for possível).
+  Future<Map<String, dynamic>> intervir(
+      int usuarioId, int partidaId, Map<String, dynamic> d) async {
+    final Intervencao intervencao;
+    try {
+      intervencao = Intervencao.fromJson(d);
+    } on ArgumentError {
+      throw ErroApi(
+          400,
+          'Pedido inválido: informe uma substituição (sai, entra) ou uma '
+          'mudança de formação, estilo ou pressão');
+    }
+    final r = await _banco.execute(
+      Sql.named('''
+        SELECT p.estado, pa.clube_id,
+          CASE WHEN pa.clube_id = p.mandante_id THEN 'mandante'
+               ELSE 'visitante' END
+        FROM partida p
+        JOIN participacao pa ON pa.clube_id IN (p.mandante_id, p.visitante_id)
+          AND pa.usuario_id = @u AND pa.estado <> 'abandonou'
+        WHERE p.id = @p
+      '''),
+      parameters: {'p': partidaId, 'u': usuarioId},
+    );
+    if (r.isEmpty) {
+      throw ErroApi(403, 'Só o gestor de um dos clubes pode mexer no time');
+    }
+    if (r.first[0] != 'ao_vivo') {
+      throw ErroApi(409, 'A partida não está em andamento');
+    }
+    final ins = await _banco.execute(
+      Sql.named('INSERT INTO intervencao_partida '
+          '(partida_id, clube_id, usuario_id, lado, dados) '
+          'VALUES (@p, @c, @u, @l, @d::jsonb) RETURNING id'),
+      parameters: {
+        'p': partidaId,
+        'c': r.first[1],
+        'u': usuarioId,
+        'l': r.first[2],
+        'd': jsonEncode(intervencao.toJson()),
+      },
+    );
+    return {'id': ins.first[0], 'estado': 'pendente', 'lado': r.first[2]};
+  }
+
+  /// Retrato da partida para quem acompanha: placar, minuto, situação dos
+  /// times, lances a partir da sequência [desde] e os pedidos do próprio
+  /// gestor. Com [desde] = 0 traz também os nomes dos atletas.
+  Future<Map<String, dynamic>> aoVivo(int usuarioId, int partidaId,
+      {int desde = 0}) async {
+    final r = await _banco.execute(
+      Sql.named('''
+        SELECT p.estado, p.minuto_atual, p.gols_mandante, p.gols_visitante,
+               m.id, m.nome, v.id, v.nome, t.universo_id, p.situacao,
+               p.agendada_para, p.duracao_segundos, p.rodada
+        FROM partida p
+        JOIN clube m ON m.id = p.mandante_id
+        JOIN clube v ON v.id = p.visitante_id
+        JOIN competicao k ON k.id = p.competicao_id
+        JOIN temporada t ON t.id = k.temporada_id
+        WHERE p.id = @id
+      '''),
+      parameters: {'id': partidaId},
+    );
+    if (r.isEmpty) throw ErroApi(404, 'Partida não encontrada');
+    final x = r.first;
+    await _ligas.exigirMembro(usuarioId, x[8] as int);
+    final meuClube = await _banco.execute(
+      Sql.named('SELECT clube_id FROM participacao WHERE usuario_id = @u '
+          "AND clube_id IN (@m, @v) AND estado <> 'abandonou'"),
+      parameters: {'u': usuarioId, 'm': x[4], 'v': x[6]},
+    );
+    final meuLado = meuClube.isEmpty
+        ? null
+        : (meuClube.first[0] == x[4] ? 'mandante' : 'visitante');
+    final eventos = await _banco.execute(
+      Sql.named('SELECT sequencia, dados FROM evento_partida '
+          'WHERE partida_id = @p AND sequencia >= @d ORDER BY sequencia'),
+      parameters: {'p': partidaId, 'd': desde},
+    );
+    final pedidos = meuClube.isEmpty
+        ? const <ResultRow>[]
+        : await _banco.execute(
+            Sql.named('SELECT id, dados, estado, minuto_aplicada, motivo '
+                'FROM intervencao_partida '
+                'WHERE partida_id = @p AND clube_id = @c ORDER BY id'),
+            parameters: {'p': partidaId, 'c': meuClube.first[0]},
+          );
+    final nomes = <String, String>{};
+    final posicoes = <String, String>{};
+    if (desde == 0) {
+      for (final a in await _banco.execute(
+          Sql.named('SELECT id, nome, posicao FROM atleta '
+              'WHERE clube_id IN (@m, @v)'),
+          parameters: {'m': x[4], 'v': x[6]})) {
+        nomes['${a[0]}'] = a[1] as String;
+        posicoes['${a[0]}'] = a[2] as String;
+      }
+    }
+    return {
+      'id': partidaId,
+      'rodada': x[12],
+      'estado': x[0],
+      'minuto': x[1],
+      'golsMandante': x[2] ?? 0,
+      'golsVisitante': x[3] ?? 0,
+      'mandanteId': x[4],
+      'mandante': x[5],
+      'visitanteId': x[6],
+      'visitante': x[7],
+      'agendadaPara': (x[10] as DateTime).toUtc().toIso8601String(),
+      'duracaoSegundos': x[11],
+      'situacao': x[9],
+      'meuLado': meuLado,
+      'eventos': [
+        for (final e in eventos)
+          {...Map<String, dynamic>.from(e[1] as Map), 'sequencia': e[0]}
+      ],
+      'proximaSequencia':
+          eventos.isEmpty ? desde : (eventos.last[0] as int) + 1,
+      'meusPedidos': [
+        for (final p in pedidos)
+          {
+            'id': p[0],
+            'pedido': p[1],
+            'estado': p[2],
+            'minutoAplicada': p[3],
+            'motivo': p[4],
+          }
+      ],
+      if (desde == 0) 'nomesAtletas': nomes,
+      if (desde == 0) 'posicoesAtletas': posicoes,
+    };
+  }
+}
+
+/// Partida em andamento no worker.
+class _Jogo {
+  _Jogo({
+    required this.sim,
+    required this.competicaoId,
+    required this.mandanteId,
+    required this.visitanteId,
+    required this.duracaoSegundos,
+  });
+  final SimulacaoPartida sim;
+  final int competicaoId;
+  final int mandanteId;
+  final int visitanteId;
+  final int duracaoSegundos;
 }
