@@ -30,7 +30,7 @@ cd app && flutter run -d chrome  # abre o app no navegador
 
 cd packages/engine
 dart run bin/simular.dart 42 72 64 ofensivo:60  # narra uma partida (semente, níveis, mudança tática)
-dart run bin/calibrar.dart 10000                # estatísticas de 10 mil partidas
+dart run bin/calibrar.dart 20                   # 20 temporadas simuladas, comparáveis ao Brasileirão
 ```
 
 ## Princípios

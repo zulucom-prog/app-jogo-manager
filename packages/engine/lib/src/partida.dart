@@ -399,8 +399,19 @@ class SimulacaoPartida {
         final zona = 1 + (uZona * 18).floor().clamp(0, 17);
         _registrar(TipoEvento.falta,
             lado: defende, atletaId: faltoso, zona: zona);
-        final pCartao = p.taxaAmarelo * (0.7 + 0.6 * tDef.pressao);
-        if (uCartao < pCartao) {
+        final fatorPressao = 0.7 + 0.6 * tDef.pressao;
+        final pVermelho = p.taxaVermelhoDireto * fatorPressao;
+        // Quem já tem amarelo joga com mais cautela.
+        final cautela =
+            (tDef.amarelos[faltoso] ?? 0) > 0 ? p.cautelaAmarelado : 1.0;
+        final pCartao = p.taxaAmarelo * fatorPressao * cautela;
+        if (uCartao < pVermelho) {
+          tDef.estat.vermelhos++;
+          tDef.emCampo[tDef.emCampo.indexOf(faltoso)] = null;
+          tDef.sairam.add(faltoso);
+          _registrar(TipoEvento.cartaoVermelho,
+              lado: defende, atletaId: faltoso, detalhe: 'direto');
+        } else if (uCartao < pVermelho + pCartao) {
           final n = (tDef.amarelos[faltoso] ?? 0) + 1;
           tDef.amarelos[faltoso] = n;
           tDef.estat.amarelos++;

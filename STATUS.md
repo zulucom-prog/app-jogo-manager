@@ -38,7 +38,7 @@ Atualizado a cada etapa entregue. Etapas descritas no [documento de análise](ht
 - Eventos com placar e zona do campo, convertíveis em JSON para o servidor transmitir.
 - Comandos de terminal `bin/simular.dart` (narra uma partida) e `bin/calibrar.dart` (estatísticas de milhares de jogos, com saída CSV opcional).
 
-### Testado automaticamente (34 testes no motor)
+### Testado automaticamente (35 testes no motor)
 - Mesma semente gera a mesma partida; sementes diferentes geram partidas diferentes.
 - Intervenção no minuto 60 não muda nada até o minuto 60 e muda o que vem depois.
 - Estilo ofensivo gera mais finalizações que o defensivo; pressão alta cansa mais.
@@ -46,25 +46,15 @@ Atualizado a cada etapa entregue. Etapas descritas no [documento de análise](ht
 - Segundo amarelo vira vermelho e deixa o time com 10.
 - Time de nível 75 vence mais que o triplo de vezes que o de nível 60, mas zebras acontecem.
 - Médias de gols e empates ficam em faixas de sanidade.
+- Liga simulada fica perto das médias do Brasileirão 2019-2024.
 
-### Calibração atual (parâmetros PROVISÓRIOS, 10.000 jogos)
-```
-Jogos simulados:            10000
-Média de gols por jogo:     2.35
-Vitórias do mandante:       41.3%
-Empates:                    24.4%
-Vitórias do visitante:      34.3%
-Finalizações por jogo:      19.1
-Amarelos por jogo:          2.45
-Vermelhos por jogo:         0.126
-Mais forte vence (dif >= 8): 68.6% de 5460 jogos
-Tempo: 6552 ms (0.66 ms por jogo)
-```
-Esses números ainda não foram comparados com estatísticas reais. As faixas-alvo
-precisam ser coletadas e validadas antes de fixar os pesos.
+### Calibração (comparada ao Brasileirão Série A 2019-2024)
+Gols, vitórias do mandante, empates, visitante, cartões e pontos do campeão,
+4º e 17º ficaram aderentes às médias reais. Detalhes, fontes e diferenças
+restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 
 ### Pendente
-- Calibração contra dados reais de campeonatos.
+- Revisar a faixa de níveis quando o universo de clubes for definido (o lanterna simulado faz cerca de 29 pontos; o real, 23).
 - IA fazendo substituições e mudanças táticas durante o jogo (etapa 4).
 - O app ainda não usa o motor; o servidor passa a usá-lo na etapa 4.
 - `math.exp` pode diferir no último dígito entre plataformas; por isso só o servidor calcula partidas.

@@ -102,3 +102,103 @@ ResumoCalibracao calibrar({
   }
   return resumo;
 }
+
+/// Resultado agregado de temporadas simuladas em formato de liga.
+class ResumoLiga extends ResumoCalibracao {
+  int temporadas = 0;
+  int pontosCampeao = 0;
+  int pontosQuarto = 0;
+  int pontosDecimoSetimo = 0;
+  int pontosUltimo = 0;
+
+  double _media(int v) => v / temporadas;
+
+  @override
+  String toString() => '''${super.toString()}
+Temporadas simuladas:       $temporadas (20 clubes, turno e returno)
+Pontos do campeão:          ${_media(pontosCampeao).toStringAsFixed(1)}
+Pontos do 4º colocado:      ${_media(pontosQuarto).toStringAsFixed(1)}
+Pontos do 17º colocado:     ${_media(pontosDecimoSetimo).toStringAsFixed(1)}
+Pontos do último:           ${_media(pontosUltimo).toStringAsFixed(1)}''';
+}
+
+/// Simula [temporadas] campeonatos de 20 clubes em pontos corridos (turno e
+/// returno, 380 jogos cada), com níveis entre [nivelMinimo] e [nivelMaximo].
+///
+/// É o cenário usado para comparar o motor com estatísticas reais de
+/// campeonatos nacionais (ver docs/CALIBRACAO.md).
+ResumoLiga calibrarLiga({
+  required int temporadas,
+  int semente = 1,
+  double nivelMinimo = 56,
+  double nivelMaximo = 76,
+  Parametros parametros = const Parametros(),
+}) {
+  final resumo = ResumoLiga();
+  final formacoes = Formacao.values;
+  for (var t = 0; t < temporadas; t++) {
+    final g = Gerador(semente * 7907 + t);
+    final clubes = g.liga(20, minimo: nivelMinimo, maximo: nivelMaximo);
+    final niveis = {
+      for (final c in clubes)
+        c.id: c.elenco.map((a) => a.geral).reduce((a, b) => a + b) /
+            c.elenco.length,
+    };
+    final taticas = {
+      for (var i = 0; i < clubes.length; i++)
+        clubes[i].id:
+            escalarAutomaticamente(clubes[i], formacoes[i % formacoes.length]),
+    };
+    final pontos = {for (final c in clubes) c.id: 0};
+    var jogo = 0;
+    for (final casa in clubes) {
+      for (final fora in clubes) {
+        if (identical(casa, fora)) continue;
+        jogo++;
+        final sim = SimulacaoPartida(
+          mandante: casa,
+          taticaMandante: taticas[casa.id]!,
+          visitante: fora,
+          taticaVisitante: taticas[fora.id]!,
+          semente: (semente * 1000003 + t * 1009 + jogo) & 0x7FFFFFFF,
+          parametros: parametros,
+        )..simularAteOFim();
+        final gc = sim.golsMandante, gf = sim.golsVisitante;
+        final em = sim.estatisticas(Lado.mandante);
+        final ev = sim.estatisticas(Lado.visitante);
+        resumo
+          ..jogos += 1
+          ..gols += gc + gf
+          ..finalizacoes += em.finalizacoes + ev.finalizacoes
+          ..amarelos += em.amarelos + ev.amarelos
+          ..vermelhos += em.vermelhos + ev.vermelhos;
+        if (gc > gf) {
+          resumo.vitoriasMandante++;
+          pontos[casa.id] = pontos[casa.id]! + 3;
+        } else if (gc == gf) {
+          resumo.empates++;
+          pontos[casa.id] = pontos[casa.id]! + 1;
+          pontos[fora.id] = pontos[fora.id]! + 1;
+        } else {
+          resumo.vitoriasVisitante++;
+          pontos[fora.id] = pontos[fora.id]! + 3;
+        }
+        final nc = niveis[casa.id]!, nf = niveis[fora.id]!;
+        if ((nc - nf).abs() >= 8) {
+          resumo.jogosDesiguais++;
+          if ((nc > nf && gc > gf) || (nf > nc && gf > gc)) {
+            resumo.vitoriasDoMaisForte++;
+          }
+        }
+      }
+    }
+    final tabela = pontos.values.toList()..sort((a, b) => b - a);
+    resumo
+      ..temporadas += 1
+      ..pontosCampeao += tabela[0]
+      ..pontosQuarto += tabela[3]
+      ..pontosDecimoSetimo += tabela[16]
+      ..pontosUltimo += tabela[19];
+  }
+  return resumo;
+}

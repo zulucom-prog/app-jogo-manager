@@ -159,8 +159,8 @@ void main() {
     test('segundo amarelo vira vermelho e deixa uma vaga vazia', () {
       for (var s = 0; s < 2000; s++) {
         final p = montar(s)..simularAteOFim();
-        final vermelho =
-            p.eventos.where((e) => e.tipo == TipoEvento.cartaoVermelho);
+        final vermelho = p.eventos.where((e) =>
+            e.tipo == TipoEvento.cartaoVermelho && e.detalhe != 'direto');
         if (vermelho.isEmpty) continue;
         final e = vermelho.first;
         final amarelos = p.eventos.where((x) =>
@@ -228,6 +228,16 @@ void main() {
       expect(r.pctMandante, greaterThan(r.pctVisitante));
       expect(r.pctEmpate, inInclusiveRange(10, 40));
     });
+  });
+
+  test('liga simulada fica perto das médias do Brasileirão 2019-2024', () {
+    // Referência (docs/CALIBRACAO.md): 2,39 gols, 46,3% mandante,
+    // 27,5% empates, 26,3% visitante. Tolerância larga por usar só 3 temporadas.
+    final r = calibrarLiga(temporadas: 3, semente: 5);
+    expect(r.mediaGols, inInclusiveRange(2.1, 2.7));
+    expect(r.pctMandante, inInclusiveRange(41, 52));
+    expect(r.pctEmpate, inInclusiveRange(21, 33));
+    expect(r.pctVisitante, inInclusiveRange(21, 32));
   });
 
   test('eventos viram JSON com placar', () {
