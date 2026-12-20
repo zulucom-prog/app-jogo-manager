@@ -1,0 +1,9 @@
+# Workspace Dart: agrupa o pacote do motor e o servidor.
+# O app Flutter (pasta app/) fica fora do workspace e usa o motor por caminho.
+name: app_jogo_manager_workspace
+publish_to: none
+environment:
+  sdk: ^3.6.0
+workspace:
+  - packages/engine
+  - server

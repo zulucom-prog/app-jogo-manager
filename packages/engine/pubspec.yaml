@@ -1,0 +1,10 @@
+name: engine
+description: Motor de simulação e modelos compartilhados entre app e servidor.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.6.0
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.0.0

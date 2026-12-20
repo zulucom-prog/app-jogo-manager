@@ -1,0 +1,143 @@
+# Instalação e execução no Windows (passo a passo)
+
+Este guia parte do zero: não precisa saber programar para seguir. Reserve
+cerca de 1 hora na primeira vez, por causa dos downloads. Os passos 1 a 3 são
+feitos uma vez só.
+
+> Sempre que o guia disser "abra o PowerShell", clique no menu Iniciar,
+> digite **PowerShell** e abra o aplicativo **Windows PowerShell**.
+
+## 1. Instalar o Git
+
+O Git baixa o código do GitHub para o seu computador.
+
+1. Acesse https://git-scm.com/download/win e baixe o instalador.
+2. Execute e clique em **Next** em todas as telas (as opções padrão servem).
+3. Para conferir, abra o PowerShell e digite:
+   ```powershell
+   git --version
+   ```
+   Deve aparecer algo como `git version 2.x`.
+
+## 2. Instalar o Docker Desktop
+
+O Docker roda o banco de dados e o servidor sem você precisar instalá-los um a um.
+
+1. Abra o PowerShell **como administrador** (clique com o botão direito em
+   Windows PowerShell e escolha **Executar como administrador**) e digite:
+   ```powershell
+   wsl --install
+   ```
+   Reinicie o computador quando terminar. (O WSL é um componente do Windows
+   que o Docker usa. Se aparecer que já está instalado, siga em frente.)
+2. Acesse https://www.docker.com/products/docker-desktop/ e baixe o
+   **Docker Desktop for Windows**.
+3. Instale com as opções padrão (deixe marcado **Use WSL 2**).
+4. Abra o **Docker Desktop** pelo menu Iniciar e espere aparecer
+   **Engine running** no canto inferior esquerdo. Pode pular o login.
+5. Para conferir, no PowerShell:
+   ```powershell
+   docker --version
+   docker compose version
+   ```
+
+> O Docker Desktop precisa estar aberto sempre que você for rodar o servidor.
+
+## 3. Instalar o Flutter
+
+O Flutter compila o aplicativo. Ele já traz o Dart, a linguagem do servidor.
+
+1. Instale o **Visual Studio Code**: https://code.visualstudio.com/
+2. Abra o VS Code, clique no ícone de quadradinhos (Extensões) à esquerda,
+   procure **Flutter** e instale a extensão oficial (da Dart Code).
+3. Aperte `Ctrl+Shift+P`, digite **Flutter: New Project** e confirme.
+   O VS Code vai oferecer **Download SDK**: aceite, escolha uma pasta como
+   `C:\dev` e, ao final, clique em **Add SDK to PATH**.
+   (Pode cancelar a criação do projeto depois que o SDK for instalado.)
+4. Feche e abra o PowerShell de novo e confira:
+   ```powershell
+   flutter --version
+   dart --version
+   ```
+5. Instale também o **Google Chrome**, se ainda não tiver: é onde o app
+   vai rodar durante o desenvolvimento.
+
+O comando `flutter doctor` mostra o que falta. Para esta fase, basta ter
+**Flutter** e **Chrome** com ✓. Itens de Android Studio e Visual Studio só
+serão necessários para gerar o app de celular, mais adiante.
+
+## 4. Baixar o projeto
+
+No PowerShell:
+
+```powershell
+cd $HOME
+git clone https://github.com/zulucom-prog/app-jogo-manager.git
+cd app-jogo-manager
+```
+
+O Git pode abrir uma janela pedindo login no GitHub: entre com sua conta.
+
+## 5. Ligar o servidor
+
+Com o Docker Desktop aberto, na pasta do projeto:
+
+```powershell
+docker compose up --build
+```
+
+Na primeira vez demora alguns minutos. Está pronto quando aparecer
+`API ouvindo em http://localhost:8080`. Deixe essa janela aberta.
+
+Abra o navegador em http://localhost:8080/saude. Deve aparecer:
+
+```json
+{"status":"ok","banco":"ok","versaoMotor":"0.1.0"}
+```
+
+Para desligar: aperte `Ctrl+C` nessa janela. Os dados ficam guardados para a
+próxima vez. Para apagar o banco e começar do zero: `docker compose down -v`.
+
+## 6. Abrir o aplicativo
+
+Abra **outra** janela do PowerShell:
+
+```powershell
+cd $HOME\app-jogo-manager\app
+flutter pub get
+flutter run -d chrome
+```
+
+O Chrome abre com a tela do app. Com o servidor ligado, aparece um ✓ verde e
+**Servidor e banco funcionando**. Desligue o servidor e clique em
+**Verificar de novo** para ver a tela de erro.
+
+## 7. Rodar os testes automáticos
+
+Com o servidor ligado (passo 5), em outra janela do PowerShell:
+
+```powershell
+cd $HOME\app-jogo-manager
+dart pub get
+
+cd packages\engine
+dart test
+
+cd ..\..\server
+dart test -j 1
+
+cd ..\app
+flutter test
+```
+
+Cada comando deve terminar com **All tests passed!**.
+
+## Problemas comuns
+
+| Sintoma | Causa provável | Solução |
+| --- | --- | --- |
+| `docker: command not found` ou erro de conexão com o Docker | Docker Desktop fechado | Abra o Docker Desktop e espere **Engine running** |
+| `port is already allocated` na porta 5432 | Já existe um PostgreSQL instalado no Windows | Pare o serviço **postgresql** em Serviços do Windows, ou troque `"5432:5432"` por `"5433:5432"` no `docker-compose.yml` (e use `$env:DB_PORT="5433"` antes de `dart test`) |
+| `flutter` não é reconhecido | Flutter fora do PATH | Feche e abra o PowerShell; se persistir, repita o passo 3.3 |
+| App mostra "Não foi possível falar com o servidor" | Servidor desligado | Faça o passo 5 e clique em **Verificar de novo** |
+| Testes do servidor falham com erro de conexão | Banco desligado | Ligue o servidor (passo 5) antes de `dart test` |
