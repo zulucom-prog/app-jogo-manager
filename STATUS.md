@@ -126,7 +126,7 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 
 ### Implementado
 - A partida acontece em tempo real: o worker simula um minuto de jogo a cada `duração / 90` segundos e grava, minuto a minuto, lances, placar parcial e a situação dos dois times.
-- Duração configurável por liga (`duracaoPartidaMinutos`, 1 a 60; padrão 9). No modo de teste a partida dura no máximo 80% do intervalo entre rodadas.
+- Duração configurável por liga (`duracaoPartidaMinutos`, 1 a 60; padrão 5). No modo de teste a partida dura no máximo 80% do intervalo entre rodadas.
 - Intervenções do gestor durante o jogo (`POST /partidas/{id}/intervencoes`): substituição (até 5) e mudança de formação, estilo e pressão. Valem a partir do minuto seguinte; pedidos impossíveis são recusados com o motivo. Só o gestor de um dos clubes pode intervir, e só com a partida em andamento.
 - Transmissão: WebSocket `GET /partidas/{id}/ao-vivo/ws?token=...` e consulta `GET /partidas/{id}/ao-vivo?desde=N` (mesmo formato). O app usa o WebSocket e, se ele falhar, consulta a cada segundo.
 - Reprodutibilidade: cada intervenção aplicada fica gravada com o minuto. Semente + táticas + intervenções refazem a partida exatamente igual.

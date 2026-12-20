@@ -5,7 +5,7 @@ ALTER TABLE partida ADD CONSTRAINT partida_estado_check
   CHECK (estado IN ('agendada', 'ao_vivo', 'encerrada'));
 
 -- Tempo real que a partida leva para ir do minuto 0 ao 90.
-ALTER TABLE partida ADD COLUMN duracao_segundos INT NOT NULL DEFAULT 540;
+ALTER TABLE partida ADD COLUMN duracao_segundos INT NOT NULL DEFAULT 300;
 -- Último minuto de jogo já simulado e a situação dos dois times nele.
 ALTER TABLE partida ADD COLUMN minuto_atual INT NOT NULL DEFAULT 0;
 ALTER TABLE partida ADD COLUMN situacao JSONB;

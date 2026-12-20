@@ -23,7 +23,7 @@ class _TelaCriarLigaState extends State<TelaCriarLiga> {
   double _saldoMilhoes = 20;
   final Set<int> _dias = {3, 7};
   TimeOfDay _horario = const TimeOfDay(hour: 21, minute: 0);
-  double _duracao = 9;
+  double _duracao = 5;
   bool _enviando = false;
 
   @override

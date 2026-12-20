@@ -137,7 +137,7 @@ trocá-lo; use **Automática** para a melhor escalação da formação; e toque 
    os minutos entre rodadas (para assistir com calma, use 3 ou mais). No modo
    de teste cada partida dura no máximo 80% do intervalo. Sem o modo de
    teste, os jogos seguem os dias e o horário da liga (horário de Brasília) e
-   duram o tempo escolhido ao criar a liga (padrão: 9 minutos).
+   duram o tempo escolhido ao criar a liga (padrão: 5 minutos).
 3. Os jogos são disputados sozinhos pelo servidor (o "worker" do passo 5),
    mesmo com o app fechado. Quem não mexeu na tática joga com a última
    tática salva.

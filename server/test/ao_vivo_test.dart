@@ -117,7 +117,7 @@ void main() {
     });
     expect(st, 400);
     final (_, det) = await org.chamar('GET', '/ligas/$ligaId');
-    expect(det['configuracao']['duracaoPartidaMinutos'], 9);
+    expect(det['configuracao']['duracaoPartidaMinutos'], 5);
     await criarPartidas().iniciar(orgId, ligaId, {'intervaloMinutos': 1});
     final r =
         await banco.execute('SELECT DISTINCT duracao_segundos FROM partida');

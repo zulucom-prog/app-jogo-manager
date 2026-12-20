@@ -55,7 +55,7 @@ void main() {
     'visitanteId': 2,
     'visitante': 'Porto Alto',
     'agendadaPara': '2026-12-21T00:00:00Z',
-    'duracaoSegundos': 540,
+    'duracaoSegundos': 300,
     'situacao': situacao(),
     'meuLado': meuLado,
     'eventos': eventos,

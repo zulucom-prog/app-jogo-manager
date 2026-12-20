@@ -23,7 +23,7 @@ class Ligas {
   static const maximoClubes = 20;
 
   /// Tempo real de uma partida ao vivo quando a liga não informa outro.
-  static const duracaoPartidaPadrao = 9;
+  static const duracaoPartidaPadrao = 5;
 
   static final _horario = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
