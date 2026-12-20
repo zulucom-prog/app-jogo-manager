@@ -143,4 +143,14 @@ class ClienteApi {
 
   Future<Map<String, dynamic>> elenco(int clubeId) async =>
       await _chamar('GET', '/clubes/$clubeId/elenco') as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> tatica(int clubeId) async =>
+      await _chamar('GET', '/clubes/$clubeId/tatica') as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> salvarTatica(
+    int clubeId,
+    Map<String, dynamic> tatica,
+  ) async =>
+      await _chamar('PUT', '/clubes/$clubeId/tatica', tatica)
+          as Map<String, dynamic>;
 }

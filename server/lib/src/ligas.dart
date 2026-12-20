@@ -5,13 +5,16 @@ import 'package:engine/engine.dart';
 import 'package:postgres/postgres.dart';
 
 import 'http_util.dart';
+import 'repositorio.dart';
 import 'seguranca.dart';
+import 'taticas.dart';
 
 /// Criação de ligas privadas, convites e escolha de clubes.
 class Ligas {
-  Ligas(this._banco, {required this.urlApp});
+  Ligas(this._banco, {required this.urlApp}) : _taticas = Taticas(_banco);
 
   final Pool<void> _banco;
+  final Taticas _taticas;
 
   /// Endereço do app usado para montar o link de convite.
   final String urlApp;
@@ -111,6 +114,8 @@ class Ligas {
           );
         }
       }
+      // Todos os clubes começam com a IA; ela já deixa uma tática salva.
+      await _taticas.escalarClubesDaIa(tx, universoId);
       await _auditar(tx, universoId, usuarioId, 'criar_liga', configuracao);
       return {
         'id': universoId,
@@ -274,17 +279,7 @@ class Ligas {
       'atletas': [
         for (final x in a)
           () {
-            final atleta = Atleta(
-              id: '${x[0]}',
-              nome: x[1] as String,
-              idade: x[2] as int,
-              posicao: Posicao.values.byName(x[3] as String),
-              secundarias: (x[4] as List)
-                  .map((s) => Posicao.values.byName(s as String))
-                  .toList(),
-              atributos:
-                  Atributos.fromJson(Map<String, dynamic>.from(x[5] as Map)),
-            );
+            final atleta = Repositorio.atletaDaLinha(x);
             return {...atleta.toJson(), 'geral': atleta.geral};
           }(),
       ],

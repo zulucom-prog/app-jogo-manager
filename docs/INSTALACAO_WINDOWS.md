@@ -122,6 +122,13 @@ convite e o botão **Copiar link**.
 4. Volte à primeira janela e puxe a lista da liga para baixo para atualizar:
    o clube do amigo aparece com o nome dele.
 
+### Montar a tática
+
+Na tela da liga, toque em **Meu clube: tática e elenco**. Na aba **Tática**:
+escolha a formação, o estilo e a pressão; toque num jogador no campo para
+trocá-lo; use **Automática** para a melhor escalação da formação; e toque em
+**Salvar tática**. Um círculo laranja indica atleta fora da posição.
+
 ## 7. Rodar os testes automáticos
 
 Com o servidor ligado (passo 5), em outra janela do PowerShell:

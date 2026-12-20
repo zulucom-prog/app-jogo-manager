@@ -10,4 +10,6 @@ export 'src/ligas.dart';
 export 'src/seguranca.dart';
 export 'src/fila.dart';
 export 'src/migracoes.dart';
+export 'src/repositorio.dart';
+export 'src/taticas.dart';
 export 'src/worker.dart';
