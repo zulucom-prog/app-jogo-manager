@@ -1,15 +1,24 @@
-import 'dart:convert';
-
 import 'package:engine/engine.dart';
 import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import 'contas.dart';
+import 'http_util.dart';
+import 'ligas.dart';
+import 'seguranca.dart';
+
 /// Monta as rotas HTTP da API.
 ///
-/// Etapa 0: apenas `GET /saude`, que o app usa para mostrar se o servidor
-/// e o banco estão funcionando.
-Handler criarApi(Pool<void> banco) {
+/// Rotas públicas: `GET /saude`, `POST /contas`, `POST /sessoes`.
+/// As demais exigem `Authorization: Bearer <token>`.
+Handler criarApi(
+  Pool<void> banco, {
+  Seguranca? seguranca,
+  String urlApp = 'http://localhost:5000',
+}) {
+  final contas = Contas(banco, seguranca ?? Seguranca());
+  final ligas = Ligas(banco, urlApp: urlApp);
   final router = Router()
     ..get('/saude', (Request req) async {
       var bancoOk = true;
@@ -18,7 +27,7 @@ Handler criarApi(Pool<void> banco) {
       } catch (_) {
         bancoOk = false;
       }
-      return _json(
+      return respostaJson(
         {
           'status': bancoOk ? 'ok' : 'degradado',
           'banco': bancoOk ? 'ok' : 'indisponivel',
@@ -26,19 +35,52 @@ Handler criarApi(Pool<void> banco) {
         },
         status: bancoOk ? 200 : 503,
       );
+    })
+    ..post(
+        '/contas',
+        (Request req) async => respostaJson(
+            await contas.cadastrar(await lerJson(req)),
+            status: 201))
+    ..post(
+        '/sessoes',
+        (Request req) async =>
+            respostaJson(await contas.entrar(await lerJson(req))))
+    ..get('/eu', (Request req) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await contas.usuario(id));
+    })
+    ..get('/ligas', (Request req) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await ligas.minhas(id));
+    })
+    ..post('/ligas', (Request req) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await ligas.criar(id, await lerJson(req)),
+          status: 201);
+    })
+    ..get('/ligas/<id|[0-9]+>', (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await ligas.detalhes(id, int.parse(ligaId)));
+    })
+    ..get('/convites/<codigo>', (Request req, String codigo) async {
+      await contas.autenticar(req);
+      return respostaJson(await ligas.previaConvite(codigo));
+    })
+    ..post('/convites/<codigo>/entrar', (Request req, String codigo) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await ligas.entrar(id, codigo, await lerJson(req)));
+    })
+    ..get('/clubes/<id|[0-9]+>/elenco', (Request req, String clubeId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await ligas.elenco(id, int.parse(clubeId)));
     });
 
   return const Pipeline()
       .addMiddleware(logRequests())
       .addMiddleware(_cors())
+      .addMiddleware(tratarErros())
       .addHandler(router.call);
 }
-
-Response _json(Object corpo, {int status = 200}) => Response(
-      status,
-      body: jsonEncode(corpo),
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
 
 /// Permite chamadas do app rodando no navegador durante o desenvolvimento.
 Middleware _cors() {

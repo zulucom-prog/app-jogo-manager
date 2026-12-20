@@ -59,5 +59,27 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - O app ainda não usa o motor; o servidor passa a usá-lo na etapa 4.
 - `math.exp` pode diferir no último dígito entre plataformas; por isso só o servidor calcula partidas.
 
-## Próxima: Etapa 2 — Contas e ligas
-Cadastro, login, criar liga, convite por código e link, escolher clube, completar com IA.
+## Etapa 2 — Contas e ligas (concluída)
+
+### Implementado
+- Banco: usuários, sessões, ligas (universos), clubes, atletas, participações e auditoria.
+- API: cadastro (`POST /contas`), login (`POST /sessoes`), `GET /eu`, criar liga (`POST /ligas`), minhas ligas (`GET /ligas`), detalhes (`GET /ligas/{id}`), prévia do convite (`GET /convites/{codigo}`), assumir clube (`POST /convites/{codigo}/entrar`), elenco (`GET /clubes/{id}/elenco`).
+- Senhas com PBKDF2-SHA256 e sal; só o hash do token de sessão fica no banco; sessões valem 30 dias.
+- Liga gera de 4 a 20 clubes fictícios com 22 atletas cada (motor da etapa 1), código de convite de 6 caracteres e link.
+- Configuração da liga: quantidade de clubes, completar com IA ou não, saldo inicial, dias e horário das partidas.
+- App: login e cadastro (sessão lembrada no aparelho), Minhas ligas, Criar liga, Entrar por convite (código ou link), detalhes da liga com copiar código/link, elenco de cada clube.
+
+### Testado automaticamente
+- Servidor (23 testes no total): cadastro, e-mail repetido, validações, login, rotas protegidas, senha em hash, criação de liga com 22 atletas por clube, dois participantes na mesma liga, clube já escolhido, 5 pedidos simultâneos pelo mesmo clube (só um vence), privacidade entre ligas, auditoria.
+- App (8 testes): cadastro leva a Minhas ligas, senha curta não é enviada, sessão restaurada, entrar por convite escolhendo clube, erro de código inexistente, link de convite abre o convite após login.
+
+### Verificado manualmente
+- Fluxo completo pela API real: duas contas, uma liga, cada uma com seu clube.
+
+### Pendente
+- "Completar com IA = não" ainda só fica registrado; o efeito (remover clubes sem humano) entra ao gerar o calendário na etapa 4.
+- Recuperação de senha e login com Google/Apple ficam para antes da publicação.
+- Links de convite abrem o app web; no celular serão tratados na etapa de publicação.
+
+## Próxima: Etapa 3 — Elenco e tática
+Telas de escalação, formação e estilo; salvar tática; IA escala seus clubes.

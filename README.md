@@ -26,7 +26,7 @@ dart pub get                     # na raiz: baixa dependências do motor e do se
 cd packages/engine && dart test  # testes do motor
 cd server && dart test -j 1      # testes do servidor (precisa do banco ligado)
 cd app && flutter test           # testes do app
-cd app && flutter run -d chrome  # abre o app no navegador
+cd app && flutter run -d chrome --web-port 5000  # abre o app no navegador
 
 cd packages/engine
 dart run bin/simular.dart 42 72 64 ofensivo:60  # narra uma partida (semente, níveis, mudança tática)

@@ -1,102 +1,116 @@
-import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'src/cliente_api.dart';
 import 'src/config.dart';
+import 'src/sessao.dart';
+import 'src/telas/tela_convite.dart';
+import 'src/telas/tela_ligas.dart';
+import 'src/telas/tela_login.dart';
 
 void main() {
-  runApp(AppFutebol(api: ClienteApi(enderecoApi())));
+  runApp(
+    AppFutebol(
+      api: ClienteApi(enderecoApi()),
+      codigoConvite: codigoConviteDaUrl(Uri.base),
+    ),
+  );
 }
 
-/// Raiz do aplicativo.
-///
-/// Etapa 0: uma única tela que mostra se o app consegue falar com o
-/// servidor. As telas de cadastro e ligas chegam na etapa 2.
-class AppFutebol extends StatelessWidget {
-  const AppFutebol({super.key, required this.api});
+/// Lê o código de um link de convite como `.../#/convite/ABC123`.
+String? codigoConviteDaUrl(Uri url) {
+  final m = RegExp(r'convite/([A-Za-z0-9]{4,12})').firstMatch(url.toString());
+  return m?.group(1)?.toUpperCase();
+}
+
+/// Raiz do aplicativo: decide entre login e "Minhas ligas".
+class AppFutebol extends StatefulWidget {
+  const AppFutebol({
+    super.key,
+    required this.api,
+    this.armazem,
+    this.codigoConvite,
+  });
 
   final ClienteApi api;
+  final ArmazemSessao? armazem;
+
+  /// Código vindo de um link de convite, aberto logo após o login.
+  final String? codigoConvite;
+
+  @override
+  State<AppFutebol> createState() => _AppFutebolState();
+}
+
+class _AppFutebolState extends State<AppFutebol> {
+  final _navegador = GlobalKey<NavigatorState>();
+  late final ArmazemSessao _armazem = widget.armazem ?? ArmazemSessao();
+  bool _carregando = true;
+  bool _logado = false;
+  String? _convitePendenteDe;
+
+  @override
+  void initState() {
+    super.initState();
+    _convitePendenteDe = widget.codigoConvite;
+    _restaurarSessao();
+  }
+
+  Future<void> _restaurarSessao() async {
+    final token = await _armazem.ler();
+    if (token != null) {
+      widget.api.token = token;
+      try {
+        await widget.api.eu();
+        _logado = true;
+      } catch (_) {
+        widget.api.token = null;
+        await _armazem.apagar();
+      }
+    }
+    setState(() => _carregando = false);
+    if (_logado) _abrirConvitePendente();
+  }
+
+  Future<void> _aoEntrar(String token) async {
+    await _armazem.salvar(token);
+    setState(() => _logado = true);
+    _abrirConvitePendente();
+  }
+
+  Future<void> _sair() async {
+    widget.api.token = null;
+    await _armazem.apagar();
+    setState(() => _logado = false);
+  }
+
+  void _abrirConvitePendente() {
+    final codigo = _convitePendenteDe;
+    if (codigo == null) return;
+    _convitePendenteDe = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navegador.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => TelaConvite(api: widget.api, codigoInicial: codigo),
+        ),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navegador,
       title: 'Gestor de Futebol',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B7F3B)),
         useMaterial3: true,
       ),
-      home: TelaStatus(api: api),
-    );
-  }
-}
-
-class TelaStatus extends StatefulWidget {
-  const TelaStatus({super.key, required this.api});
-
-  final ClienteApi api;
-
-  @override
-  State<TelaStatus> createState() => _TelaStatusState();
-}
-
-class _TelaStatusState extends State<TelaStatus> {
-  late Future<Saude> _saude;
-
-  @override
-  void initState() {
-    super.initState();
-    _saude = widget.api.verificarSaude();
-  }
-
-  void _verificarDeNovo() {
-    setState(() => _saude = widget.api.verificarSaude());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Gestor de Futebol')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: FutureBuilder<Saude>(
-            future: _saude,
-            builder: (context, snap) {
-              if (!snap.hasData) {
-                return const CircularProgressIndicator();
-              }
-              final s = snap.data!;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    s.ok ? Icons.check_circle : Icons.error,
-                    size: 72,
-                    color: s.ok ? Colors.green : Colors.red,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    s.mensagem,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Servidor: ${widget.api.endereco}'),
-                  Text('Motor no servidor: ${s.versaoMotor ?? '-'}'),
-                  const Text('Motor no app: $versaoMotor'),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: _verificarDeNovo,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Verificar de novo'),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
+      home: _carregando
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _logado
+          ? TelaLigas(api: widget.api, aoSair: _sair)
+          : TelaLogin(api: widget.api, aoEntrar: _aoEntrar),
     );
   }
 }

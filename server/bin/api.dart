@@ -12,7 +12,7 @@ Future<void> main() async {
   if (aplicadas.isNotEmpty) print('Migrações aplicadas: $aplicadas');
 
   final servidor = await io.serve(
-    criarApi(banco),
+    criarApi(banco, urlApp: config.urlApp),
     InternetAddress.anyIPv4,
     config.portaApi,
   );
