@@ -3,6 +3,7 @@ library;
 
 export 'src/api.dart';
 export 'src/banco.dart';
+export 'src/calendario.dart';
 export 'src/config.dart';
 export 'src/contas.dart';
 export 'src/http_util.dart';
@@ -10,6 +11,7 @@ export 'src/ligas.dart';
 export 'src/seguranca.dart';
 export 'src/fila.dart';
 export 'src/migracoes.dart';
+export 'src/partidas.dart';
 export 'src/repositorio.dart';
 export 'src/taticas.dart';
 export 'src/worker.dart';

@@ -129,6 +129,20 @@ escolha a formação, o estilo e a pressão; toque num jogador no campo para
 trocá-lo; use **Automática** para a melhor escalação da formação; e toque em
 **Salvar tática**. Um círculo laranja indica atleta fora da posição.
 
+### Iniciar a liga e ver os jogos
+
+1. Só quem criou a liga vê o botão **Iniciar liga**. Depois de iniciar,
+   ninguém mais entra e a tabela de jogos (turno e returno) é gerada.
+2. Para testar sem esperar os dias de jogo, ligue **Modo de teste** e informe
+   os minutos entre rodadas (por exemplo, 1 ou 2). Sem o modo de teste, os
+   jogos seguem os dias e o horário da liga (horário de Brasília).
+3. Os jogos são disputados sozinhos pelo servidor (o "worker" do passo 5),
+   mesmo com o app fechado. Quem não mexeu na tática joga com a última
+   tática salva.
+4. Toque em **Campeonato: classificação e jogos**. Na aba **Jogos**, toque
+   numa partida encerrada para ver o placar, as estatísticas e os gols e
+   cartões. Puxe a tela para baixo para atualizar.
+
 ## 7. Rodar os testes automáticos
 
 Com o servidor ligado (passo 5), em outra janela do PowerShell:

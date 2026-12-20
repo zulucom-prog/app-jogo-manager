@@ -6,6 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'contas.dart';
 import 'http_util.dart';
 import 'ligas.dart';
+import 'partidas.dart';
 import 'seguranca.dart';
 import 'taticas.dart';
 
@@ -21,6 +22,7 @@ Handler criarApi(
   final contas = Contas(banco, seguranca ?? Seguranca());
   final ligas = Ligas(banco, urlApp: urlApp);
   final taticas = Taticas(banco);
+  final partidas = Partidas(banco, ligas);
   final router = Router()
     ..get('/saude', (Request req) async {
       var bancoOk = true;
@@ -63,6 +65,24 @@ Handler criarApi(
     ..get('/ligas/<id|[0-9]+>', (Request req, String ligaId) async {
       final id = await contas.autenticar(req);
       return respostaJson(await ligas.detalhes(id, int.parse(ligaId)));
+    })
+    ..post('/ligas/<id|[0-9]+>/iniciar', (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(
+          await partidas.iniciar(id, int.parse(ligaId), await lerJson(req)));
+    })
+    ..get('/ligas/<id|[0-9]+>/classificacao',
+        (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await partidas.classificacao(id, int.parse(ligaId)));
+    })
+    ..get('/ligas/<id|[0-9]+>/partidas', (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await partidas.calendario(id, int.parse(ligaId)));
+    })
+    ..get('/partidas/<id|[0-9]+>', (Request req, String partidaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await partidas.detalhes(id, int.parse(partidaId)));
     })
     ..get('/convites/<codigo>', (Request req, String codigo) async {
       await contas.autenticar(req);

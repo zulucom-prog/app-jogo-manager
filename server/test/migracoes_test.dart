@@ -18,4 +18,16 @@ void main() {
     final segunda = await aplicarMigracoes(banco, 'migrations');
     expect(segunda, isEmpty);
   });
+
+  test('API e worker subindo juntos não brigam pelas migrações', () async {
+    await banco.execute('DROP SCHEMA public CASCADE');
+    await banco.execute('CREATE SCHEMA public');
+    final resultados = await Future.wait([
+      for (var i = 0; i < 3; i++) aplicarMigracoes(banco, 'migrations'),
+    ]);
+    final todas = resultados.expand((r) => r).toList();
+    expect(todas.length, todas.toSet().length, reason: 'nada aplicado 2x');
+    final r = await banco.execute('SELECT count(*) FROM migracao_aplicada');
+    expect(r.first[0], todas.length);
+  });
 }
