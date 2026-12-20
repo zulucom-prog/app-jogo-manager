@@ -11,6 +11,7 @@ class Config {
     required this.dbSenha,
     required this.portaApi,
     required this.pastaMigracoes,
+    required this.urlApp,
   });
 
   factory Config.doAmbiente([Map<String, String>? env]) {
@@ -23,6 +24,7 @@ class Config {
       dbSenha: e['DB_PASSWORD'] ?? 'futebol',
       portaApi: int.parse(e['PORT'] ?? '8080'),
       pastaMigracoes: e['MIGRATIONS_DIR'] ?? 'migrations',
+      urlApp: e['APP_URL'] ?? 'http://localhost:5000',
     );
   }
 
@@ -33,4 +35,7 @@ class Config {
   final String dbSenha;
   final int portaApi;
   final String pastaMigracoes;
+
+  /// Endereço do app, usado nos links de convite.
+  final String urlApp;
 }

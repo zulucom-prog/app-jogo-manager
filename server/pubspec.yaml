@@ -6,6 +6,7 @@ resolution: workspace
 environment:
   sdk: ^3.6.0
 dependencies:
+  crypto: ^3.0.8
   engine:
     path: ../packages/engine
   postgres: ^3.4.0

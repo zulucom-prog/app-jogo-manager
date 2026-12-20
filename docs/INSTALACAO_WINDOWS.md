@@ -105,12 +105,22 @@ Abra **outra** janela do PowerShell:
 ```powershell
 cd $HOME\app-jogo-manager\app
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port 5000
 ```
 
-O Chrome abre com a tela do app. Com o servidor ligado, aparece um ✓ verde e
-**Servidor e banco funcionando**. Desligue o servidor e clique em
-**Verificar de novo** para ver a tela de erro.
+O Chrome abre na tela de login. Clique em **Não tem conta? Cadastre-se**,
+crie sua conta e depois **Criar liga**. Na tela da liga aparece o código de
+convite e o botão **Copiar link**.
+
+### Testar com dois participantes no mesmo computador
+
+1. Na primeira janela, crie a liga e escolha seu clube.
+2. Abra uma janela anônima do Chrome (`Ctrl+Shift+N`) e cole o link de
+   convite (algo como `http://localhost:5000/#/convite/ABC234`).
+3. Cadastre outra conta (outro e-mail). A tela do convite abre sozinha:
+   escolha um clube livre.
+4. Volte à primeira janela e puxe a lista da liga para baixo para atualizar:
+   o clube do amigo aparece com o nome dele.
 
 ## 7. Rodar os testes automáticos
 
@@ -139,5 +149,5 @@ Cada comando deve terminar com **All tests passed!**.
 | `docker: command not found` ou erro de conexão com o Docker | Docker Desktop fechado | Abra o Docker Desktop e espere **Engine running** |
 | `port is already allocated` na porta 5432 | Já existe um PostgreSQL instalado no Windows | Pare o serviço **postgresql** em Serviços do Windows, ou troque `"5432:5432"` por `"5433:5432"` no `docker-compose.yml` (e use `$env:DB_PORT="5433"` antes de `dart test`) |
 | `flutter` não é reconhecido | Flutter fora do PATH | Feche e abra o PowerShell; se persistir, repita o passo 3.3 |
-| App mostra "Não foi possível falar com o servidor" | Servidor desligado | Faça o passo 5 e clique em **Verificar de novo** |
+| App mostra "Não foi possível falar com o servidor" | Servidor desligado | Faça o passo 5 e tente de novo |
 | Testes do servidor falham com erro de conexão | Banco desligado | Ligue o servidor (passo 5) antes de `dart test` |
