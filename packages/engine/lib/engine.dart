@@ -1,8 +1,12 @@
-/// Pacote compartilhado entre o app e o servidor.
-///
-/// Na etapa 0 contém apenas o gerador aleatório reprodutível e a versão
-/// do motor. O motor de partidas chega na etapa 1.
+/// Pacote compartilhado entre o app e o servidor: modelos, gerador de
+/// atletas e clubes fictícios, escalação automática e motor de partidas.
 library;
 
 export 'src/aleatorio.dart';
+export 'src/calibracao.dart';
+export 'src/escalacao.dart';
+export 'src/gerador.dart';
+export 'src/modelos.dart';
+export 'src/parametros.dart';
+export 'src/partida.dart';
 export 'src/versao.dart';
