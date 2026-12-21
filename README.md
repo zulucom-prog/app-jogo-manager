@@ -6,6 +6,7 @@ com universo persistente e partidas simuladas no servidor.
 - **Plano e arquitetura:** [documento de análise](https://claude.ai/artifact/X2aqs2HuWLVEj47Nw3DmZW)
 - **O que já funciona e o que falta:** [STATUS.md](STATUS.md)
 - **Como instalar e rodar no Windows (passo a passo):** [docs/INSTALACAO_WINDOWS.md](docs/INSTALACAO_WINDOWS.md)
+- **Como testar em dois celulares (etapa 7):** [docs/VALIDACAO_DOIS_CELULARES.md](docs/VALIDACAO_DOIS_CELULARES.md)
 
 ## Estrutura
 

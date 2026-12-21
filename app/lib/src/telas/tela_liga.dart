@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../cliente_api.dart';
+import '../config.dart';
 import '../formato.dart';
 import 'comum.dart';
 import 'tela_campeonato.dart';
@@ -27,6 +28,11 @@ class TelaLiga extends StatelessWidget {
           final clubes = (liga['clubes'] as List).cast<Map<String, dynamic>>();
           final meuClube = liga['meuClubeId'];
           final aguardando = liga['estado'] == 'aguardando';
+          final livres = clubes.where((c) => c['livre'] == true).length;
+          // Antes do início, convida para qualquer clube livre; depois, só
+          // para os clubes que um gestor deixou.
+          final convidar = aguardando || livres > 0;
+          final link = linkConvite(liga['codigoConvite'] as String);
           final dias = (config['diasDaSemana'] as List)
               .map((d) => nomesDias[d])
               .join(', ');
@@ -107,14 +113,23 @@ class TelaLiga extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 16),
-                if (aguardando)
+                if (convidar)
                   Card(
+                    key: const Key('cartao-convite'),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Convide seus amigos'),
+                          Text(
+                            aguardando
+                                ? 'Convide seus amigos'
+                                : livres == 1
+                                ? 'Há 1 clube sem gestor. Convide alguém '
+                                      'para assumir:'
+                                : 'Há $livres clubes sem gestor. Convide '
+                                      'alguém para assumir:',
+                          ),
                           const SizedBox(height: 4),
                           SelectableText(
                             liga['codigoConvite'] as String,
@@ -140,20 +155,19 @@ class TelaLiga extends StatelessWidget {
                                   }
                                 },
                               ),
-                              OutlinedButton.icon(
-                                icon: const Icon(Icons.link),
-                                label: const Text('Copiar link'),
-                                onPressed: () async {
-                                  await Clipboard.setData(
-                                    ClipboardData(
-                                      text: liga['linkConvite'] as String,
-                                    ),
-                                  );
-                                  if (context.mounted) {
-                                    mostrarAviso(context, 'Link copiado');
-                                  }
-                                },
-                              ),
+                              if (link != null)
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.link),
+                                  label: const Text('Copiar link'),
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: link),
+                                    );
+                                    if (context.mounted) {
+                                      mostrarAviso(context, 'Link copiado');
+                                    }
+                                  },
+                                ),
                             ],
                           ),
                         ],
@@ -192,7 +206,7 @@ class TelaLiga extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (meuClube == null && aguardando) ...[
+                if (meuClube == null && convidar) ...[
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     key: const Key('botao-escolher-clube'),
@@ -243,12 +257,70 @@ class TelaLiga extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (meuClube != null) ...[
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    key: const Key('botao-deixar-clube'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Deixar o clube'),
+                    onPressed: () async {
+                      final saiu = await _deixarClube(context);
+                      if (!saiu || !context.mounted) return;
+                      if (liga['souOrganizador'] == true) {
+                        recarregar();
+                      } else {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  ),
+                ],
               ],
             ),
           );
         },
       ),
     );
+  }
+
+  /// Confirma e deixa o clube. A IA assume e o clube fica livre no convite.
+  Future<bool> _deixarClube(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Deixar o clube?'),
+        content: const Text(
+          'A IA passa a comandar o clube e ele fica livre para outra pessoa '
+          'assumir pelo convite, com o elenco, o saldo e a campanha como '
+          'estão. Você só volta se o clube (ou outro) estiver livre.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('botao-confirmar-saida'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Deixar o clube'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return false;
+    try {
+      await api.sairDaLiga(ligaId);
+      if (context.mounted) mostrarAviso(context, 'Você deixou o clube');
+      return true;
+    } catch (e) {
+      if (context.mounted) mostrarErro(context, e);
+      return false;
+    }
   }
 
   /// Pergunta a confirmação (e o modo de teste) e inicia a liga.

@@ -73,7 +73,8 @@ class Inatividade {
         await tx.execute(
           Sql.named("UPDATE participacao SET estado = 'ativo', "
               'ultima_atividade = now(), ia_assumiu_em = NULL, aviso = @a '
-              'WHERE universo_id = @un AND usuario_id = @u'),
+              'WHERE universo_id = @un AND usuario_id = @u '
+              "AND estado <> 'abandonou'"),
           parameters: {'a': aviso, 'un': p[0], 'u': usuarioId},
         );
         await _auditar(tx, p[0] as int, usuarioId, 'gestor_voltou',
@@ -125,7 +126,8 @@ class Inatividade {
     await tx.execute(
       Sql.named("UPDATE participacao SET estado = 'ausente', "
           'ia_assumiu_em = @agora '
-          'WHERE universo_id = @un AND usuario_id = @u'),
+          'WHERE universo_id = @un AND usuario_id = @u '
+          "AND estado <> 'abandonou'"),
       parameters: {'agora': agendadaPara, 'un': p[0], 'u': p[1]},
     );
     await _auditar(tx, p[0] as int, p[1] as int, 'ia_assumiu',

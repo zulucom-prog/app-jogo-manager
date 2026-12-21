@@ -12,9 +12,13 @@ Future<void> main() async {
   if (aplicadas.isNotEmpty) print('Migrações aplicadas: $aplicadas');
 
   final servidor = await io.serve(
-    criarApi(banco, urlApp: config.urlApp),
+    comAppWeb(criarApi(banco, urlApp: config.urlApp), config.pastaWeb),
     InternetAddress.anyIPv4,
     config.portaApi,
   );
   print('API ouvindo em http://localhost:${servidor.port}');
+  if (File('${config.pastaWeb}/index.html').existsSync()) {
+    print('App para navegador em http://localhost:${servidor.port} '
+        '(nos celulares, troque localhost pelo IP do computador)');
+  }
 }

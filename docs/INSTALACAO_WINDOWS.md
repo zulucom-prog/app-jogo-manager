@@ -160,9 +160,18 @@ Se você ficar sem abrir o app durante 25% das rodadas da temporada, seguidas
 (por exemplo, 5 das 18 rodadas de uma liga de 10 clubes), a IA passa a
 comandar o seu clube: ela faz substituições e muda a tática durante os jogos.
 O clube continua sendo seu. Quando você voltar, o comando volta para você e a
-tela da liga mostra quantas partidas a IA comandou e os resultados. Na aba **Jogos**, toque
-   numa partida encerrada para ver o placar, as estatísticas e os gols e
-   cartões. Puxe a tela para baixo para atualizar as listas.
+tela da liga mostra quantas partidas a IA comandou e os resultados.
+
+### Deixar o clube
+
+No fim da tela da liga, **Deixar o clube** entrega o clube para a IA e o deixa
+livre no convite, mesmo com a liga em andamento. Quem assumir recebe o clube
+como está: atletas, saldo, tática e pontos.
+
+### Jogar nos celulares
+
+Para abrir o jogo em celulares da mesma rede Wi-Fi e conferir os critérios de
+aceite, siga [VALIDACAO_DOIS_CELULARES.md](VALIDACAO_DOIS_CELULARES.md).
 
 ## 7. Rodar os testes automáticos
 

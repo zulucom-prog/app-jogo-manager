@@ -94,6 +94,11 @@ Handler criarApi(
       await ligas.dispensarAviso(id, int.parse(ligaId));
       return respostaJson({'ok': true});
     })
+    // Gestor deixa o clube: a IA assume e o clube fica livre no convite.
+    ..post('/ligas/<id|[0-9]+>/sair', (Request req, String ligaId) async {
+      final id = await contas.autenticar(req);
+      return respostaJson(await ligas.sair(id, int.parse(ligaId)));
+    })
     ..get('/partidas/<id|[0-9]+>/ao-vivo', (Request req, String pid) async {
       final id = await contas.autenticar(req);
       final desde = int.tryParse(req.url.queryParameters['desde'] ?? '') ?? 0;

@@ -1,6 +1,8 @@
 # Sobe tudo o que o servidor precisa com um comando:
 #   docker compose up --build
 # API: http://localhost:8080/saude
+# App no navegador (depois de `flutter build web` na pasta app):
+#   http://localhost:8080  ou, nos celulares, http://IP-DO-COMPUTADOR:8080
 services:
   banco:
     image: postgres:16
@@ -32,8 +34,12 @@ services:
       DB_PASSWORD: futebol
       PORT: "8080"
       APP_URL: http://localhost:5000
+      WEB_DIR: /app/web
     ports:
       - "8080:8080"
+    volumes:
+      # App compilado para navegador, servido na mesma porta da API.
+      - ./app/build/web:/app/web:ro
     depends_on:
       banco:
         condition: service_healthy
