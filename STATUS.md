@@ -55,7 +55,7 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 
 ### Pendente
 - Revisar a faixa de níveis quando o universo de clubes for definido (o lanterna simulado faz cerca de 29 pontos; o real, 23).
-- IA fazendo substituições e mudanças táticas durante o jogo (ainda pendente).
+- ~~IA fazendo substituições e mudanças táticas durante o jogo~~: feito na etapa 6.
 - O app não roda o motor; desde a etapa 4 só o servidor simula as partidas.
 - `math.exp` pode diferir no último dígito entre plataformas; por isso só o servidor calcula partidas.
 
@@ -120,7 +120,7 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 ### Pendente
 - ~~Ver a partida ao vivo e intervir durante o jogo~~: feito na etapa 5.
 - IA fazendo substituições durante o jogo; lesões e suspensões.
-- Virada de temporada e inatividade de gestor: etapa 6.
+- ~~Virada de temporada e inatividade de gestor~~: feito na etapa 6.
 
 ## Etapa 5 — Partida ao vivo (concluída)
 
@@ -144,11 +144,37 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - App no navegador: lista de jogos com AO VIVO, tela ao vivo com o campo 2D e o painel de substituição.
 
 ### Pendente
-- A IA ainda não faz substituições nem muda a tática durante o jogo.
+- ~~A IA ainda não faz substituições nem muda a tática durante o jogo~~: feito na etapa 6.
 - Lesões e suspensões.
 - O campo 2D mostra a bola por zona e posse (não há trajetória lance a lance). Uma animação mais rica fica para depois.
 - A API lê o banco a cada meio segundo para cada pessoa assistindo; para muitas pessoas, trocar por aviso do banco (LISTEN/NOTIFY).
-- Virada de temporada e inatividade de gestor: etapa 6.
+- ~~Virada de temporada e inatividade de gestor~~: feito na etapa 6.
 
-## Próxima: Etapa 6 — Temporada e inatividade
-Fim de temporada e início da seguinte, gestor ausente e abandono do clube, universo persistente.
+## Etapa 6 — Temporadas e gestor ausente (concluída)
+
+### Implementado
+- Universo persistente: quando a última partida termina, o worker encerra a temporada (campeão e tabela final guardados), envelhece e evolui os atletas, atualiza o nível dos clubes e a escalação da IA e cria a próxima temporada com os mesmos clubes, no mesmo ritmo (dias da liga ou modo de teste). Tudo numa transação; repetir a virada não duplica.
+- Evolução dos atletas pela idade (até 21: +1 a +3 por atributo, sem passar do potencial; 22–24: 0 a +2; 25–29: −1 a +1; 30–32: −2 a 0; 33+: −3 a −1), reproduzível pela semente da liga.
+- Gestor ausente (regra do Telmo): sem entrar no app durante 25% das rodadas da temporada, seguidas (arredondado para cima), a IA assume o clube. Qualquer acesso ao app conta como atividade. Ao voltar, o gestor retoma o clube e vê um aviso com as partidas e os resultados da IA. A vaga não fica livre para outros.
+- IA durante o jogo, para clubes sem gestor ou com gestor ausente: a partir dos 60' troca o atleta de linha mais cansado (até 3 trocas); aos 70' perdendo vai para o ataque; aos 80' ganhando recua. As decisões ficam gravadas como intervenções (autor IA), então o replay continua exato.
+- Cada partida guarda o retrato dos dois elencos no apito inicial; retomada e replay usam esse retrato mesmo depois de os atletas evoluírem.
+- API: `GET /ligas/{id}/temporadas`, `?temporada=N` em classificação e jogos, `DELETE /ligas/{id}/aviso`; detalhes da liga com temporada atual, situação do gestor e aviso.
+- App: aba Temporadas (campeões e tabela final de cada temporada), "Temporada N" na liga, aviso de quando a IA comandou o clube, gestor ausente marcado na lista de clubes.
+- Assistir a uma partida pelo WebSocket também conta como uso do app.
+
+### Verificado manualmente
+- API e worker reais, liga de 4 clubes com rodada a cada minuto: um gestor usando o app e outro sumido. A IA assumiu só o clube do sumido, na rodada 3; ao voltar ele viu o aviso com os resultados. Ao fim da 6ª rodada a temporada 1 fechou com o campeão registrado, a temporada 2 foi criada com 12 jogos e os 88 atletas ficaram um ano mais velhos. Esse teste revelou uma falha (os dois últimos jogos terminando juntos impediam a virada), já corrigida e coberta por teste.
+
+### Testado automaticamente
+- Motor (43 testes): decisões da IA (trocas só depois dos 60', no máximo 3, sem trocar goleiro; mudanças de estilo aos 70' e 80'; mesmas decisões para a mesma partida), evolução por idade, clube em JSON.
+- Servidor (60 testes no total): virada completa (campeão = 1º da tabela, temporada 2 zerada com 12 jogos no futuro, atletas com a evolução esperada pela semente, virada repetida não duplica); gestor sumido passa a ausente na rodada 3 de 6, clube não fica livre, aviso ao voltar com 4 partidas, aviso dispensado; IA mexe só nos clubes que comanda e todas as partidas se refazem iguais; os dois jogos da última rodada terminando juntos ainda viram a temporada uma vez só.
+- App (23 testes no total): aviso da IA e botão Entendi, gestor ausente na lista, histórico de temporadas com campeão e tabela final.
+
+### Pendente
+- No modo de teste, com rodadas a cada minuto, 25% da temporada passa em poucos minutos: quem não estiver com o app aberto vira ausente rápido. É o comportamento esperado da regra.
+- Saída e entrada de atletas (aposentadoria, base, transferências) e finanças entre temporadas, que dependem do módulo de Fair Play Financeiro (regras oficiais ainda por validar).
+- Pausa configurável entre temporadas (hoje a próxima começa no próximo dia de jogo).
+- O gestor ainda não pode sair da liga por conta própria; abandono definitivo fica para depois.
+
+## Próxima: Etapa 7 — Validação em dois celulares
+Rodar o app em dois aparelhos (ou emuladores) contra o mesmo servidor e repassar os critérios de aceite da prova de conceito.

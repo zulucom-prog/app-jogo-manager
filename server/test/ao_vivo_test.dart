@@ -72,41 +72,8 @@ void main() {
       dados: {'partidaId': partidaId},
       tentativas: 1);
 
-  /// Refaz a partida do zero com as intervenções aplicadas gravadas.
-  Future<SimulacaoPartida> refazer(int partidaId) async {
-    final p = (await banco.execute(
-            Sql.named('SELECT mandante_id, visitante_id, semente, dados '
-                'FROM partida WHERE id = @id'),
-            parameters: {'id': partidaId}))
-        .first;
-    final dados = p[3] as Map;
-    final sim = SimulacaoPartida(
-      mandante: await Repositorio.carregarClube(banco, p[0] as int),
-      taticaMandante: Tatica.fromJson(
-          Map<String, dynamic>.from(dados['taticaMandante'] as Map)),
-      visitante: await Repositorio.carregarClube(banco, p[1] as int),
-      taticaVisitante: Tatica.fromJson(
-          Map<String, dynamic>.from(dados['taticaVisitante'] as Map)),
-      semente: p[2] as int,
-    );
-    final aplicadas = await banco.execute(
-        Sql.named('SELECT lado, dados, minuto_aplicada FROM '
-            "intervencao_partida WHERE partida_id = @p AND estado = 'aplicada' "
-            'ORDER BY minuto_aplicada, id'),
-        parameters: {'p': partidaId});
-    var k = 0;
-    while (!sim.terminou) {
-      while (k < aplicadas.length && aplicadas[k][2] == sim.minuto) {
-        sim.intervir(
-            Lado.values.byName(aplicadas[k][0] as String),
-            Intervencao.fromJson(
-                Map<String, dynamic>.from(aplicadas[k][1] as Map)));
-        k++;
-      }
-      sim.proximoMinuto();
-    }
-    return sim;
-  }
+  Future<SimulacaoPartida> refazer(int partidaId) =>
+      refazerPartida(banco, partidaId);
 
   test('duração da partida: padrão de 9 min e modo de teste cabe no intervalo',
       () async {
@@ -256,10 +223,11 @@ void main() {
     final seqs = [for (final e in fim['eventos'] as List) e['sequencia']];
     expect(seqs, List.generate(seqs.length, (i) => i), reason: 'sem buracos');
     final sim = await refazer(partidaId);
-    expect(
-        sim.estatisticas(Lado.mandante).substituicoes +
-            sim.estatisticas(Lado.visitante).substituicoes,
-        1);
+    final doGestor = await banco.execute(
+        Sql.named('SELECT count(*) FROM intervencao_partida WHERE '
+            "partida_id = @p AND autor = 'gestor' AND estado = 'aplicada'"),
+        parameters: {'p': partidaId});
+    expect(doGestor.first[0], 1);
     expect([sim.golsMandante, sim.golsVisitante],
         [fim['golsMandante'], fim['golsVisitante']]);
     expect(seqs.length, sim.eventos.length);

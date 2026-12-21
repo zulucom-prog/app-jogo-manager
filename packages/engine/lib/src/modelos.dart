@@ -182,6 +182,27 @@ class Clube {
         (a) => a.id == id,
         orElse: () => throw ArgumentError('Atleta $id não está no $nome'),
       );
+
+  /// Retrato completo do clube (guardado em cada partida para o replay
+  /// continuar igual mesmo depois de os atletas evoluírem).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nome': nome,
+        'entrosamento': entrosamento,
+        'moral': moral,
+        'elenco': [for (final a in elenco) a.toJson()],
+      };
+
+  factory Clube.fromJson(Map<String, dynamic> j) => Clube(
+        id: j['id'] as String,
+        nome: j['nome'] as String,
+        entrosamento: (j['entrosamento'] as num).toDouble(),
+        moral: (j['moral'] as num).toDouble(),
+        elenco: [
+          for (final a in j['elenco'] as List)
+            Atleta.fromJson(Map<String, dynamic>.from(a as Map)),
+        ],
+      );
 }
 
 /// Formação tática: a lista de posições dos 11 titulares, em ordem.

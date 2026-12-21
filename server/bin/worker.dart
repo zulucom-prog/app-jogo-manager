@@ -13,11 +13,17 @@ Future<void> main() async {
   final id = '${Platform.localHostname}-$pid';
   print('Worker $id iniciado.');
   final partidas = Partidas(banco, Ligas(banco, urlApp: config.urlApp));
+  final temporadas = Temporadas(banco, partidas);
   await Worker(Fila(banco), id, executores: {
     'ping': (t) async => print('[worker] ping: ${t.dados}'),
     Partidas.tarefaSimular: (t) async {
       await partidas.executar(t);
       print('[worker] partida ${t.dados['partidaId']} simulada');
+    },
+    Partidas.tarefaVirarTemporada: (t) async {
+      await temporadas.virar(t);
+      print(
+          '[worker] temporada virada (competição ${t.dados['competicaoId']})');
     },
   }).rodar();
 }

@@ -40,6 +40,43 @@ class TelaLiga extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 Text('Organizada por ${liga['organizador']}'),
+                if (liga['temporadaAtual'] != null)
+                  Text('Temporada ${liga['temporadaAtual']}'),
+                if (liga['aviso'] case final String aviso) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    key: const Key('aviso-ia'),
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.smart_toy),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(aviso)),
+                            ],
+                          ),
+                          TextButton(
+                            key: const Key('botao-entendi'),
+                            onPressed: () async {
+                              try {
+                                await api.dispensarAviso(ligaId);
+                                recarregar();
+                              } catch (e) {
+                                if (context.mounted) mostrarErro(context, e);
+                              }
+                            },
+                            child: const Text('Entendi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 if (!aguardando) ...[
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -187,9 +224,11 @@ class TelaLiga extends StatelessWidget {
                     ),
                     title: Text(c['nome'] as String),
                     subtitle: Text(
-                      c['controlador'] == 'humano'
-                          ? 'Gestor: ${c['gestor']}'
-                          : 'Administrado pela IA',
+                      c['controlador'] != 'humano'
+                          ? 'Administrado pela IA'
+                          : c['gestorAusente'] == true
+                          ? 'Gestor: ${c['gestor']} · ausente, IA no comando'
+                          : 'Gestor: ${c['gestor']}',
                     ),
                     trailing: Text((c['nivel'] as num).toStringAsFixed(1)),
                     onTap: () => Navigator.of(context).push(

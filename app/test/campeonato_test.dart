@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 /// Servidor falso de uma liga com 2 clubes que começa "aguardando".
 class LigaFalsa {
   String estado = 'aguardando';
+  String? aviso;
   final pedidos = <String>[];
   Map<String, dynamic>? corpoInicio;
 
@@ -40,6 +41,9 @@ class LigaFalsa {
             'horario': '21:00',
           },
           'meuClubeId': 1,
+          'meuEstado': 'ativo',
+          'aviso': aviso,
+          'temporadaAtual': estado == 'aguardando' ? null : 2,
           'clubes': [
             {
               'id': 1,
@@ -52,11 +56,24 @@ class LigaFalsa {
               'id': 2,
               'nome': 'Porto Alto',
               'nivel': 66.0,
-              'controlador': 'ia',
-              'gestor': null,
+              'controlador': 'humano',
+              'gestor': 'Ana',
+              'gestorAusente': true,
             },
           ],
         });
+      case 'DELETE /ligas/9/aviso':
+        aviso = null;
+        return json({'ok': true});
+      case 'GET /ligas/9/temporadas':
+        return json([
+          {'numero': 2, 'estado': 'em_andamento', 'campeao': null},
+          {
+            'numero': 1,
+            'estado': 'encerrada',
+            'campeao': {'clubeId': 2, 'clube': 'Porto Alto', 'pontos': 13},
+          },
+        ]);
       case 'POST /ligas/9/iniciar':
         corpoInicio = jsonDecode(req.body) as Map<String, dynamic>;
         estado = 'em_andamento';
@@ -68,6 +85,24 @@ class LigaFalsa {
           'primeiraRodada': '2026-12-21T00:00:00.000Z',
         });
       case 'GET /ligas/9/classificacao':
+        if (req.url.queryParameters['temporada'] == '1') {
+          return json([
+            {
+              'posicao': 1,
+              'clubeId': 2,
+              'clube': 'Porto Alto',
+              'pontos': 13,
+              'jogos': 6,
+              'vitorias': 4,
+              'empates': 1,
+              'derrotas': 1,
+              'golsPro': 9,
+              'golsContra': 4,
+              'saldo': 5,
+              'controlador': 'humano',
+            },
+          ]);
+        }
         return json([
           {
             'posicao': 1,
@@ -241,5 +276,64 @@ void main() {
 
   test('converte horário UTC para Brasília', () {
     expect(dataHoraBrasilia('2026-12-24T00:00:00Z'), 'Qua 23/12 21:00');
+  });
+
+  testWidgets('aviso de quando a IA comandou o clube some ao tocar Entendi', (
+    tester,
+  ) async {
+    final s = LigaFalsa()
+      ..estado = 'em_andamento'
+      ..aviso =
+          'Enquanto você esteve fora, a IA comandou seu clube em 4 '
+          'partidas: 2 vitórias, 1 empate e 1 derrota. O comando voltou '
+          'para você.';
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TelaLiga(
+          api: ClienteApi('http://t', cliente: s.cliente),
+          ligaId: 9,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Temporada 2'), findsOneWidget);
+    expect(find.byKey(const Key('aviso-ia')), findsOneWidget);
+    expect(find.textContaining('a IA comandou seu clube em 4'), findsOneWidget);
+    expect(find.text('Gestor: Ana · ausente, IA no comando'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('botao-entendi')));
+    await tester.pumpAndSettle();
+    expect(s.pedidos, contains('DELETE /ligas/9/aviso'));
+    expect(find.byKey(const Key('aviso-ia')), findsNothing);
+  });
+
+  testWidgets('histórico mostra o campeão e a tabela final da temporada', (
+    tester,
+  ) async {
+    final s = LigaFalsa()..estado = 'em_andamento';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TelaCampeonato(
+          api: ClienteApi('http://t', cliente: s.cliente),
+          ligaId: 9,
+          meuClubeId: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Temporadas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Campeão: Porto Alto (13 pontos)'), findsOneWidget);
+    expect(find.text('Em andamento'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('temporada-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Temporada 1'), findsWidgets);
+    expect(find.text('13'), findsOneWidget);
+    expect(
+      s.pedidos.where((p) => p == 'GET /ligas/9/classificacao'),
+      isNotEmpty,
+    );
   });
 }

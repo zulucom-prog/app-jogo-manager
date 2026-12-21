@@ -50,4 +50,12 @@ void main() {
         pressao: 0.8);
     expect(Tatica.fromJson(t.toJson()).toJson(), t.toJson());
   });
+
+  test('clube vai e volta em JSON com o elenco inteiro', () {
+    final c = Gerador(3).clube(65);
+    final d = Clube.fromJson(c.toJson());
+    expect(d.nome, c.nome);
+    expect([for (final a in d.elenco) a.toJson()],
+        [for (final a in c.elenco) a.toJson()]);
+  });
 }

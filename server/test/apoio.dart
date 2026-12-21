@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:engine/engine.dart';
 import 'package:postgres/postgres.dart';
 import 'package:servidor/servidor.dart';
 import 'package:shelf/shelf.dart';
@@ -44,4 +45,43 @@ class ClienteTeste {
     expect(st, 201, reason: '$corpo');
     token = corpo['token'] as String;
   }
+}
+
+/// Refaz uma partida do zero a partir da semente, das táticas gravadas e
+/// das intervenções aplicadas (do gestor e da IA), na ordem em que valeram.
+Future<SimulacaoPartida> refazerPartida(Session banco, int partidaId) async {
+  final p = (await banco.execute(
+          Sql.named('SELECT mandante_id, visitante_id, semente, dados '
+              'FROM partida WHERE id = @id'),
+          parameters: {'id': partidaId}))
+      .first;
+  final dados = p[3] as Map;
+  Clube clube(String chave) =>
+      Clube.fromJson(Map<String, dynamic>.from(dados[chave] as Map));
+  final sim = SimulacaoPartida(
+    mandante: clube('clubeMandante'),
+    taticaMandante: Tatica.fromJson(
+        Map<String, dynamic>.from(dados['taticaMandante'] as Map)),
+    visitante: clube('clubeVisitante'),
+    taticaVisitante: Tatica.fromJson(
+        Map<String, dynamic>.from(dados['taticaVisitante'] as Map)),
+    semente: p[2] as int,
+  );
+  final aplicadas = await banco.execute(
+      Sql.named('SELECT lado, dados, minuto_aplicada FROM '
+          "intervencao_partida WHERE partida_id = @p AND estado = 'aplicada' "
+          'ORDER BY minuto_aplicada, id'),
+      parameters: {'p': partidaId});
+  var k = 0;
+  while (!sim.terminou) {
+    while (k < aplicadas.length && aplicadas[k][2] == sim.minuto) {
+      sim.intervir(
+          Lado.values.byName(aplicadas[k][0] as String),
+          Intervencao.fromJson(
+              Map<String, dynamic>.from(aplicadas[k][1] as Map)));
+      k++;
+    }
+    sim.proximoMinuto();
+  }
+  return sim;
 }

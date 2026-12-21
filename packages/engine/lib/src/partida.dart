@@ -235,6 +235,9 @@ class SimulacaoPartida {
   int get golsVisitante => _visitante.gols;
   Estatisticas estatisticas(Lado l) => _time(l).estat;
 
+  /// Clube de um lado.
+  Clube clube(Lado l) => _time(l).clube;
+
   /// Atletas em campo de um lado, na ordem das vagas (`null` = vaga vazia).
   List<String?> emCampo(Lado l) => List.unmodifiable(_time(l).emCampo);
 
