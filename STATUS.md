@@ -174,7 +174,28 @@ restantes em [docs/CALIBRACAO.md](docs/CALIBRACAO.md).
 - No modo de teste, com rodadas a cada minuto, 25% da temporada passa em poucos minutos: quem não estiver com o app aberto vira ausente rápido. É o comportamento esperado da regra.
 - Saída e entrada de atletas (aposentadoria, base, transferências) e finanças entre temporadas, que dependem do módulo de Fair Play Financeiro (regras oficiais ainda por validar).
 - Pausa configurável entre temporadas (hoje a próxima começa no próximo dia de jogo).
-- O gestor ainda não pode sair da liga por conta própria; abandono definitivo fica para depois.
+- ~~O gestor ainda não pode sair da liga por conta própria~~: feito na etapa 7.
 
-## Próxima: Etapa 7 — Validação em dois celulares
-Rodar o app em dois aparelhos (ou emuladores) contra o mesmo servidor e repassar os critérios de aceite da prova de conceito.
+## Etapa 7 — Validação em dois celulares (preparada; falta o teste nos aparelhos do Telmo)
+
+### Implementado
+- Celulares na mesma rede Wi-Fi abrem o jogo no navegador em `http://IP-DO-COMPUTADOR:8080`: a API entrega o app compilado (`flutter build web`) na mesma porta. Nada a instalar no celular, funciona em Android e iPhone.
+- No navegador, o app fala com o servidor do mesmo endereço da página, e o link de convite aponta para esse endereço (serve para mandar aos amigos da rede).
+- App instalado (APK Android): campo **Servidor** na tela de login para digitar o IP do computador; só grava se o servidor responder. O GitHub Actions gera o APK a cada mudança no app (workflow "APK Android"). Permissão de internet e HTTP sem criptografia liberados só para a prova de conceito.
+- Troca de gestor (critério 8, "abandono" do requisito 5.1): o gestor pode **Deixar o clube**. A IA assume na hora, com elenco, saldo, tática e campanha como estão, e o clube fica livre no convite mesmo com a liga em andamento. Quem entra recebe o clube nas mesmas condições. Os clubes da IA desde o início continuam fechados depois do início. Quem saiu pode voltar por convite a um clube livre; o histórico de participações fica guardado (migração 0007).
+- Guia do teste: [docs/VALIDACAO_DOIS_CELULARES.md](docs/VALIDACAO_DOIS_CELULARES.md), com rede, firewall do Windows, APK e o roteiro dos 8 critérios de aceite.
+
+### Testado automaticamente
+- Servidor (68 testes no total): gestor sai no meio da temporada, a IA joga a rodada seguinte, outra pessoa assume pelo convite e recebe o mesmo elenco, saldo, tática e pontos, e a partir daí o clube joga com ela; só clubes deixados ficam livres depois do início; quem saiu pode voltar; organizador que sai continua organizando; app servido na mesma porta sem atrapalhar as respostas da API.
+- App (29 testes no total): endereço do servidor (página, IP digitado, link de convite), troca do servidor só com servidor respondendo, convite para clube deixado e botão Deixar o clube.
+
+### Verificado manualmente (ensaio com dois celulares simulados)
+- API e worker reais, app aberto pelo IP da máquina (não localhost) em dois aparelhos simulados (Android e iPhone) e um terceiro para a troca de gestor, liga de 4 clubes em modo de teste (rodada a cada 2 minutos).
+- Os dois aparelhos assistiram ao mesmo jogo ao mesmo tempo: mesmo minuto, mesmo placar, mesmos lances; classificação idêntica para todos.
+- O amigo deixou o clube pelo app após a rodada 1; na rodada 2 a IA comandou o clube; uma terceira pessoa abriu o link de convite, assumiu o clube com os 2 jogos e 1 ponto da campanha, e a partir da rodada 3 o clube jogou com ela.
+
+### Pendente
+- O teste nos celulares de verdade, pelo roteiro do guia (depende do Telmo).
+- O organizador ainda não pode tirar um gestor da liga; só o próprio gestor sai.
+- Acesso fora da rede de casa (internet) e HTTPS: exigem hospedar o servidor, fica para depois da prova de conceito.
+- APK assinado com chave de desenvolvimento; publicação nas lojas é etapa posterior.

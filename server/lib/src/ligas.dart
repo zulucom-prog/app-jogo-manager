@@ -155,6 +155,7 @@ class Ligas {
       'id': u['id'],
       'nome': u['nome'],
       'organizador': u['organizador'],
+      'estado': u['estado'],
       'clubes': await _clubes(_banco, u['id'] as int),
     };
   }
@@ -166,8 +167,8 @@ class Ligas {
     return _banco.runTx((tx) async {
       final u = await _universoPorCodigo(tx, codigo);
       final universoId = u['id'] as int;
-      if (u['estado'] != 'aguardando') {
-        throw ErroApi(409, 'Esta liga já começou');
+      if (u['estado'] == 'encerrada') {
+        throw ErroApi(409, 'Esta liga já terminou');
       }
       // Trava o clube para que dois participantes não o escolham juntos.
       final c = await tx.execute(
@@ -178,6 +179,12 @@ class Ligas {
       if (c.isEmpty) throw ErroApi(404, 'Clube não encontrado nesta liga');
       if (c.first[0] == 'humano') {
         throw ErroApi(409, 'Este clube já tem um gestor');
+      }
+      // Com a liga em andamento, só entra quem assume um clube deixado por
+      // outro gestor (abandono). Os clubes da IA desde o início seguem com ela.
+      if (u['estado'] != 'aguardando' && !await _foiAbandonado(tx, clubeId)) {
+        throw ErroApi(409,
+            'Esta liga já começou. Só é possível assumir um clube que o gestor deixou');
       }
       final ja = await tx.execute(
         Sql.named('SELECT 1 FROM participacao '
@@ -200,6 +207,42 @@ class Ligas {
       return {'ligaId': universoId, 'clubeId': clubeId};
     });
   }
+
+  /// O gestor deixa o clube (abandono). O clube volta para a IA, com elenco,
+  /// saldo e tática como estão, e fica livre para outra pessoa assumir pelo
+  /// convite, mesmo com a liga em andamento. A pessoa deixa de ver a liga,
+  /// salvo se for a organizadora.
+  Future<Map<String, dynamic>> sair(int usuarioId, int ligaId) {
+    return _banco.runTx((tx) async {
+      final r = await tx.execute(
+        Sql.named('SELECT id, clube_id FROM participacao '
+            'WHERE universo_id = @u AND usuario_id = @us '
+            "AND estado <> 'abandonou' FOR UPDATE"),
+        parameters: {'u': ligaId, 'us': usuarioId},
+      );
+      if (r.isEmpty) throw ErroApi(404, 'Você não tem clube nesta liga');
+      final clubeId = r.first[1] as int;
+      await tx.execute(
+        Sql.named("UPDATE participacao SET estado = 'abandonou', "
+            'saiu_em = now(), aviso = NULL WHERE id = @id'),
+        parameters: {'id': r.first[0]},
+      );
+      await tx.execute(
+        Sql.named("UPDATE clube SET controlador = 'ia' WHERE id = @c"),
+        parameters: {'c': clubeId},
+      );
+      await _auditar(
+          tx, ligaId, usuarioId, 'deixar_clube', {'clubeId': clubeId});
+      return {'ligaId': ligaId, 'clubeId': clubeId};
+    });
+  }
+
+  Future<bool> _foiAbandonado(Session s, int clubeId) async => (await s.execute(
+        Sql.named('SELECT 1 FROM participacao '
+            "WHERE clube_id = @c AND estado = 'abandonou' LIMIT 1"),
+        parameters: {'c': clubeId},
+      ))
+          .isNotEmpty;
 
   /// Ligas do usuário, com o clube que ele administra.
   Future<List<Map<String, dynamic>>> minhas(int usuarioId) async {
@@ -278,7 +321,8 @@ class Ligas {
   /// Apaga o aviso mostrado ao gestor que voltou depois de ausente.
   Future<void> dispensarAviso(int usuarioId, int ligaId) => _banco.execute(
         Sql.named('UPDATE participacao SET aviso = NULL '
-            'WHERE universo_id = @u AND usuario_id = @us'),
+            'WHERE universo_id = @u AND usuario_id = @us '
+            "AND estado <> 'abandonou'"),
         parameters: {'u': ligaId, 'us': usuarioId},
       );
 
@@ -345,8 +389,12 @@ class Ligas {
     final r = await s.execute(
       Sql.named('''
         SELECT c.id, c.nome, c.nivel, c.controlador, us.nome,
-               p.estado = 'ausente'
+               p.estado = 'ausente',
+               c.controlador = 'ia' AND (u.estado = 'aguardando' OR EXISTS (
+                 SELECT 1 FROM participacao x
+                 WHERE x.clube_id = c.id AND x.estado = 'abandonou'))
         FROM clube c
+        JOIN universo u ON u.id = c.universo_id
         LEFT JOIN participacao p ON p.clube_id = c.id AND p.estado <> 'abandonou'
         LEFT JOIN usuario us ON us.id = p.usuario_id
         WHERE c.universo_id = @u
@@ -363,7 +411,9 @@ class Ligas {
           'controlador': c[3],
           'gestor': c[4],
           'gestorAusente': c[5] == true,
-          'livre': c[3] == 'ia',
+          // Pode ser escolhido pelo convite: antes do início, qualquer clube
+          // da IA; depois, só os que um gestor deixou.
+          'livre': c[6] == true,
         }
     ];
   }

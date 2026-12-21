@@ -2,6 +2,7 @@
 library;
 
 export 'src/api.dart';
+export 'src/app_web.dart';
 export 'src/banco.dart';
 export 'src/calendario.dart';
 export 'src/config.dart';

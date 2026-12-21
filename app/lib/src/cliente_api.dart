@@ -27,7 +27,8 @@ class ClienteApi {
   ClienteApi(this.endereco, {http.Client? cliente})
     : _cliente = cliente ?? http.Client();
 
-  final String endereco;
+  /// Endereço do servidor. Pode mudar na tela de login (app instalado).
+  String endereco;
   final http.Client _cliente;
 
   /// Token da sessão atual (definido após login ou cadastro).
@@ -178,6 +179,10 @@ class ClienteApi {
 
   Future<void> dispensarAviso(int ligaId) =>
       _chamar('DELETE', '/ligas/$ligaId/aviso');
+
+  /// Deixa o clube: a IA assume e o clube fica livre para outra pessoa.
+  Future<Map<String, dynamic>> sairDaLiga(int ligaId) async =>
+      await _chamar('POST', '/ligas/$ligaId/sair') as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> calendario(int ligaId) async =>
       await _chamar('GET', '/ligas/$ligaId/partidas') as Map<String, dynamic>;

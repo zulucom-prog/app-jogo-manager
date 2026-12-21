@@ -56,6 +56,10 @@ class _AppFutebolState extends State<AppFutebol> {
   }
 
   Future<void> _restaurarSessao() async {
+    if (podeTrocarServidor) {
+      final salvo = await _armazem.lerServidor();
+      if (salvo != null && salvo.isNotEmpty) widget.api.endereco = salvo;
+    }
     final token = await _armazem.ler();
     if (token != null) {
       widget.api.token = token;
@@ -75,6 +79,11 @@ class _AppFutebolState extends State<AppFutebol> {
     await _armazem.salvar(token);
     setState(() => _logado = true);
     _abrirConvitePendente();
+  }
+
+  Future<void> _trocarServidor(String endereco) async {
+    widget.api.endereco = endereco;
+    await _armazem.salvarServidor(endereco);
   }
 
   Future<void> _sair() async {
@@ -110,7 +119,11 @@ class _AppFutebolState extends State<AppFutebol> {
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _logado
           ? TelaLigas(api: widget.api, aoSair: _sair)
-          : TelaLogin(api: widget.api, aoEntrar: _aoEntrar),
+          : TelaLogin(
+              api: widget.api,
+              aoEntrar: _aoEntrar,
+              aoTrocarServidor: podeTrocarServidor ? _trocarServidor : null,
+            ),
     );
   }
 }

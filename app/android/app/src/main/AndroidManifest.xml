@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Falar com o servidor. Na prova de conceito o servidor roda no
+         computador da rede Wi-Fi, sem HTTPS, por isso o tráfego "cleartext"
+         fica liberado. Antes de publicar na loja, usar HTTPS e tirar. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="app_futebol"
+        android:label="Gestor de Futebol"
+        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

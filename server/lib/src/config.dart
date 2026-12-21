@@ -12,6 +12,7 @@ class Config {
     required this.portaApi,
     required this.pastaMigracoes,
     required this.urlApp,
+    required this.pastaWeb,
   });
 
   factory Config.doAmbiente([Map<String, String>? env]) {
@@ -25,6 +26,7 @@ class Config {
       portaApi: int.parse(e['PORT'] ?? '8080'),
       pastaMigracoes: e['MIGRATIONS_DIR'] ?? 'migrations',
       urlApp: e['APP_URL'] ?? 'http://localhost:5000',
+      pastaWeb: e['WEB_DIR'] ?? '../app/build/web',
     );
   }
 
@@ -38,4 +40,8 @@ class Config {
 
   /// Endereço do app, usado nos links de convite.
   final String urlApp;
+
+  /// Pasta do app compilado para navegador (`flutter build web`), servido
+  /// na mesma porta da API. Se não existir, só a API responde.
+  final String pastaWeb;
 }

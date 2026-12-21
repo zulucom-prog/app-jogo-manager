@@ -50,9 +50,13 @@ class _TelaConviteState extends State<TelaConvite> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Assumir ${clube['nome']}?'),
-        content: const Text(
-          'Você será o gestor deste clube nesta liga. Depois não será '
-          'possível trocar de clube antes do fim da temporada.',
+        content: Text(
+          _previa?['estado'] == 'em_andamento'
+              ? 'Você recebe o clube como ele está agora: elenco, saldo, '
+                    'tática e pontos na tabela. Se um dia sair, a IA assume '
+                    'e o clube fica livre para outra pessoa.'
+              : 'Você será o gestor deste clube nesta liga. Se um dia sair, '
+                    'a IA assume e o clube fica livre para outra pessoa.',
         ),
         actions: [
           TextButton(
@@ -124,19 +128,28 @@ class _TelaConviteState extends State<TelaConvite> {
             ),
             Text('Organizada por ${previa['organizador']}'),
             const SizedBox(height: 16),
-            const Text('Escolha um clube livre:'),
+            Text(
+              previa['estado'] == 'em_andamento'
+                  ? 'A liga já começou. Você pode assumir um clube que o '
+                        'gestor deixou:'
+                  : 'Escolha um clube livre:',
+            ),
             for (final c in clubes!)
               ListTile(
                 title: Text(c['nome'] as String),
                 subtitle: Text(
                   c['livre'] == true
                       ? 'Nível ${(c['nivel'] as num).toStringAsFixed(1)} · livre'
+                      : c['gestor'] == null
+                      ? 'Administrado pela IA'
                       : 'Gestor: ${c['gestor']}',
                 ),
                 enabled: c['livre'] == true && !_ocupado,
                 trailing: c['livre'] == true
                     ? const Icon(Icons.chevron_right)
-                    : const Icon(Icons.person),
+                    : Icon(
+                        c['gestor'] == null ? Icons.smart_toy : Icons.person,
+                      ),
                 onTap: () => _escolher(c),
               ),
           ],

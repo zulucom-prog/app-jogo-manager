@@ -68,9 +68,12 @@ void main() {
     final t = await banco
         .execute("SELECT count(*) FROM tarefa WHERE tipo = 'simular_partida'");
     expect(t.first[0], 12);
-    // Liga iniciada não aceita novos participantes.
+    // Liga iniciada não aceita novos participantes nos clubes da IA (só
+    // em clubes que um gestor deixou; ver saida_gestor_test.dart).
     final (_, det) = await org.chamar('GET', '/ligas/$ligaId');
-    final livre = (det['clubes'] as List).firstWhere((c) => c['livre'] == true);
+    final livre =
+        (det['clubes'] as List).firstWhere((c) => c['controlador'] == 'ia');
+    expect(livre['livre'], isFalse);
     final novo = ClienteTeste(api);
     await novo.cadastrar('Novo', 'novo@x.com');
     expect(
